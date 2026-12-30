@@ -32,7 +32,7 @@ jobs:
 
       - name: Setup Node.js
         if: steps.changes.outputs.openapi == 'true' || github.event_name != 'pull_request'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
           cache: npm
