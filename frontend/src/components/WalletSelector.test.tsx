@@ -95,20 +95,6 @@ vi.mock("../utils/walletManager", () => ({
   walletManager: mockWalletManager,
 }));
 
-// Mock WalletError class
-vi.mock("../utils/walletAdapters", () => ({
-  WalletError: class extends Error {
-    constructor(
-      message: string,
-      public code: string,
-      public walletType?: string,
-    ) {
-      super(message);
-      this.name = "WalletError";
-    }
-  },
-}));
-
 vi.mock("../app/walletBoot", async () => {
   const actual = await vi.importActual("../app/walletBoot");
   return {

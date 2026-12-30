@@ -12,8 +12,8 @@ test.describe('Authentication and Header', () => {
     await connectMockWallet(page);
 
     // After connecting, the header should display the truncated public key or disconnect options
-    // The mocked key is GA2C5RFPE...M2OWH7 => "GA2C...OWH7" (in the dashboard header)
-    const connectedAddress = page.getByText(/GA2C\.\.\.OWH7/i);
+    // The test wallet is GDVEU3DD...3JCZA57 => "GDVE...ZA57" (in the dashboard header)
+    const connectedAddress = page.getByText(/GDVE\.\.\.ZA57/i);
     await expect(connectedAddress).toBeVisible({ timeout: 10000 });
   });
 });

@@ -29,6 +29,10 @@
       "description": "Health and root"
     },
     {
+      "name": "Sign-in",
+      "description": "Sign in with a Stellar wallet"
+    },
+    {
       "name": "Portfolio",
       "description": "Portfolio CRUD and rebalancing"
     },
@@ -66,6 +70,185 @@
     }
   ],
   "paths": {
+    "/api/auth/wallet/challenge": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Start a wallet sign-in",
+        "description": "Returns a SEP-10 challenge transaction for the wallet to sign. Its sequence number is 0, so no network accepts it and it cannot move funds. It is valid for five minutes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "Stellar account (G...)"
+                  }
+                }
+              },
+              "example": {
+                "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Challenge to sign",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "transaction": "AAAAAgAAAAB...",
+                    "networkPassphrase": "Test SDF Network ; September 2015",
+                    "serverPublicKey": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                    "domain": "app.example.com",
+                    "expiresAt": 1767225900
+                  },
+                  "error": null,
+                  "timestamp": "2026-01-01T00:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many sign-in attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sign-in is off because JWT_SECRET is not set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/wallet/login": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Finish a wallet sign-in",
+        "description": "Checks the signed challenge and returns tokens for the account it names. Each challenge works once.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "transaction"
+                ],
+                "properties": {
+                  "transaction": {
+                    "type": "string",
+                    "description": "The signed challenge transaction, base64 XDR"
+                  }
+                }
+              },
+              "example": {
+                "transaction": "AAAAAgAAAAB..."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "accessToken": "eyJ...",
+                    "refreshToken": "eyJ...",
+                    "expiresIn": 900,
+                    "refreshExpiresIn": 604800
+                  },
+                  "error": null,
+                  "timestamp": "2026-01-01T00:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Refused. The code is INVALID_CHALLENGE, CHALLENGE_EXPIRED, CHALLENGE_ALREADY_USED, WRONG_NETWORK or INVALID_SIGNATURE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many sign-in attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sign-in is off because JWT_SECRET is not set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "tags": [
@@ -4579,7 +4762,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "Access token from /api/auth/login. Only checked when the server has a JWT_SECRET."
+        "description": "Access token from /api/auth/wallet/login or /api/auth/login. Only checked when the server has a JWT_SECRET."
       }
     },
     "examples": {

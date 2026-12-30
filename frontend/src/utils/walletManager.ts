@@ -20,7 +20,7 @@ export class WalletManager {
             throw new WalletError(`Wallet adapter not found: ${walletType}`, 'ADAPTER_NOT_FOUND', walletType)
         }
 
-        if (!adapter.isAvailable()) {
+        if (!(await this.isInstalled(adapter))) {
             throw new WalletError(`${adapter.name} wallet is not installed`, 'WALLET_NOT_INSTALLED', walletType)
         }
 
@@ -51,7 +51,7 @@ export class WalletManager {
         }
 
         const adapter = getAdapter(savedType)
-        if (!adapter || !adapter.isAvailable()) {
+        if (!adapter || !(await this.isInstalled(adapter))) {
             this.clearStorage()
             return null
         }
@@ -102,12 +102,13 @@ export class WalletManager {
         }
     }
 
-    async signTransaction(xdr: string, network?: string): Promise<string> {
+    /** Asks the connected wallet to sign, with the connected account. */
+    async signTransaction(xdr: string, networkPassphrase?: string): Promise<string> {
         if (!this.currentAdapter) {
             throw new WalletError('No wallet connected', 'NOT_CONNECTED')
         }
 
-        return this.currentAdapter.signTransaction(xdr, network)
+        return this.currentAdapter.signTransaction(xdr, networkPassphrase, this.currentPublicKey ?? undefined)
     }
 
     getAvailableWallets() {
@@ -121,6 +122,10 @@ export class WalletManager {
     getAutoReconnect(): boolean {
         const val = localStorage.getItem(STORAGE_KEY_AUTO_RECONNECT)
         return val !== 'false'
+    }
+
+    private async isInstalled(adapter: WalletAdapter): Promise<boolean> {
+        return adapter.isAvailable() || Boolean(await adapter.detect?.())
     }
 
     private clearStorage(): void {

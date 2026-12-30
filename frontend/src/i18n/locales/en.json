@@ -3,6 +3,7 @@
     "sessionExpiredTitle": "Session expired",
     "retrySignIn": "Retry sign-in",
     "reconnecting": "Reconnecting…",
+    "approveSignIn": "Approve the sign-in request in your wallet. It is free and cannot move your funds.",
     "dismiss": "Dismiss",
     "checkingApiConfig": "Checking API configuration"
   },

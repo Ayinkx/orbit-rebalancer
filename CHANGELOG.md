@@ -141,10 +141,15 @@ Release changelog entries are generated into these sections:
 - The contract event indexer reads events with the current Stellar SDK.
 - The backend test suite no longer writes to the developer's own database.
 - Frontend requests to `/api/v1` and sign-in use the right base address.
+- Freighter, Rabet, xBull and Hana are detected and called through the interfaces their extensions really have.
+- New users are signed in after they accept the terms.
+- Live updates connect with the user's session and subscribe, so the web app receives them. Without a session it waits for a sign-in instead of retrying.
+- The portfolio wizard no longer asks the wallet to sign a placeholder transaction.
 - Build and deploy instructions use the Stellar CLI and the `wasm32v1-none` target. The Soroban SDK no longer builds with the old command.
 
 ### Added
 
+- **Sign in with a wallet.** The web app asks the wallet to sign a SEP-10 challenge and the backend checks it. New endpoints: `POST /api/auth/wallet/challenge` and `POST /api/auth/wallet/login`. New optional setting: `WALLET_LOGIN_DOMAIN`.
 - A CI workflow that builds, type-checks, lints and tests the backend, frontend and contracts.
 - `docs/TESTING.md`, and `contracts/Cargo.lock` for repeatable contract builds.
 

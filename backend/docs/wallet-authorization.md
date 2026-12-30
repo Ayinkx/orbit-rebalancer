@@ -1,10 +1,13 @@
 # Wallet authorization outcomes
 
-The existing structured audit logger emits `action=wallet_authorization` for both
-backend wallet verification paths. Filter by `source=wallet_signature` for
+The existing structured audit logger emits `action=wallet_authorization` for every
+backend wallet verification path. Filter by `source=wallet_signature` for
 the active `POST /api/auth/challenge` and `/api/auth/login` flow
 (`issueChallenge` / `authenticateWalletSignature`). The direct
 `verifyWalletSignature` helper remains available for signature-only callers.
+`source=wallet_transaction` covers sign-in from the web app
+(`POST /api/auth/wallet/challenge` and `/api/auth/wallet/login`), described in
+[Sign-in with a wallet transaction](#sign-in-with-a-wallet-transaction).
 `source=stellar_challenge` covers `createChallenge` / `verifyChallenge`,
 including `/api/auth/verify`.
 The router currently registers `/challenge` twice; the earlier legacy handler
@@ -28,6 +31,24 @@ credentials. Network context is captured at challenge issuance from
 correlation and trace IDs when available. `attempts`, `remainingAttempts` and
 `retryable` distinguish another permitted attempt from a consumed challenge.
 The HTTP path retains three attempts; the legacy path consumes on any attempt.
+
+## Sign-in with a wallet transaction
+
+The challenge is a SEP-10 transaction that the server signs, so it is not stored:
+any instance that shares `JWT_SECRET` can finish a sign-in that another one
+started. Its hash is the challenge that `challengeId` is derived from.
+
+- The key that signs challenges is derived from `JWT_SECRET`. Changing the secret
+  makes challenges issued before the change invalid. Users simply try again.
+- A challenge is used up when its signature verifies, before tokens are issued.
+  Used challenges are remembered in Redis until they expire. Without Redis each
+  process remembers its own, so run a single instance or configure Redis.
+- A wrong signature does not use up the challenge. The rate limit for sign-in
+  routes bounds the number of attempts.
+- Every refusal is `401` with a specific error code, listed in
+  [docs/API.md](../../docs/API.md#signing-in). A transaction this server did not
+  issue, or an expired one, creates no `wallet_authorization` record, because the
+  account it names is not proven. The auth security counter still counts it.
 
 ## Expired or reused signed challenges at the service boundary
 

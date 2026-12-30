@@ -2,7 +2,7 @@
 
 Common wallet connection, signature, and network mismatch issues — and how to fix them without reading source code first.
 
-&gt; **Quick Jump:** [Connection Issues](#connection-issues) · [Signature Failures](#signature-failures) · [Network Mismatch](#network-mismatch) · [Wallet-Specific Guides](#wallet-specific-guides) · [Developer/Debug](#developer-debug)
+&gt; **Quick Jump:** [Connection Issues](#connection-issues) · [Signing In](#signing-in) · [Signature Failures](#signature-failures) · [Network Mismatch](#network-mismatch) · [Wallet-Specific Guides](#wallet-specific-guides) · [Developer/Debug](#developer-debug)
 
 ---
 
@@ -37,9 +37,33 @@ xBull:      https://xbull.app/
 LOBSTR:     https://lobstr.co/
 ```
 
+Freighter is being renamed to Varial. Both names are the same extension, and the
+application works with either.
+
 If the extension is installed but is still not detected, refresh the page after
 unlocking it. Browser privacy extensions can also prevent a wallet from being
 detected; temporarily allow this site and try again.
+
+## Signing In
+
+After you connect, the wallet asks you to sign one request. That signature proves
+the account is yours. The request is a transaction with sequence number 0, which
+no Stellar network accepts, so it costs nothing and cannot move funds. The
+application checks this before your wallet opens.
+
+You stay signed in when you reload the page. The wallet asks again when you change
+accounts, or after a week without a visit.
+
+| Message | Cause | Fix |
+|---|---|---|
+| You declined the sign-in request | The request was rejected or closed | Connect again and approve it |
+| The wallet signed for a different Stellar network | The wallet is on another network | Switch the wallet's network, then connect again |
+| The sign-in request was not signed by this account | The wallet switched to another account | Select the connected account in the wallet, or connect again |
+| The sign-in request expired | More than five minutes passed | Connect again |
+| The server uses a different network than this app | `STELLAR_NETWORK` (backend) and `VITE_STELLAR_NETWORK` (frontend) differ | Set both to the same network |
+
+An account whose own (master) key is disabled, as in some multi-signature setups,
+cannot sign in yet.
 
 ## Signature Failures
 
@@ -63,9 +87,11 @@ the network it expects, or authorization fails with a signature verification err
 **Fix:** Select the same network in the wallet and the application, then retry
 the connection. Testnet and mainnet accounts, balances, and assets are separate.
 
-The application detects a mismatch before connecting in
+With Freighter and xBull, the application detects a mismatch before connecting in
 [`WalletSelector.tsx`](../frontend/src/components/WalletSelector.tsx). Its
-`NetworkMismatchBanner` reports the configured and detected networks.
+`NetworkMismatchBanner` reports the configured and detected networks. Rabet and Hana
+do not tell a site which network they are on, so there a mismatch appears when you
+sign in.
 
 On the backend, wallet authorization challenges enforce a bounded retry limit
 (3 attempts). If a wallet signs a challenge scoped to a different network or uses an
@@ -118,7 +144,7 @@ For account and app help, use the [LOBSTR Help Center](https://lobstr.freshdesk.
 Hana connections use the same application entry points as other wallets:
 [`WalletPicker.tsx`](../frontend/src/components/WalletPicker.tsx) presents the
 wallet choices, while [`WalletSelector.tsx`](../frontend/src/components/WalletSelector.tsx)
-handles connection errors and rejects a detected network mismatch before signing.
+handles connection errors.
 
 #### Connection failures
 
@@ -141,10 +167,9 @@ handles connection errors and rejects a detected network mismatch before signing
 
 #### Network mismatch
 
-- Select the same network in Hana that the application is configured to use,
-  then reconnect so the selector can detect the current network again.
-- If the mismatch banner persists, disconnect, switch networks in Hana, reload
-  the page, and connect again. This clears cached connection state.
+- Hana does not tell the application which network it is on. If sign-in reports
+  a different network, select the network the application uses in Hana, then
+  connect again.
 
 For installation and wallet support, visit [Hana Wallet](https://hana.finance/).
 
@@ -154,3 +179,13 @@ When helping a user, record the selected wallet, browser, configured network,
 and the exact error text. Do not request seed phrases, private keys, or recovery
 codes. The selector can show startup diagnostics when no browser wallet is
 available; see [`WalletSelector.tsx`](../frontend/src/components/WalletSelector.tsx).
+
+The application talks to each wallet through
+[`walletAdapters.ts`](../frontend/src/utils/walletAdapters.ts):
+
+| Wallet | What it uses |
+|---|---|
+| Freighter (Varial) | The `@stellar/varial-sdk` package |
+| Rabet | `window.rabet` |
+| xBull | `window.xBullSDK` |
+| Hana | `window.hanaWallet.stellar` |

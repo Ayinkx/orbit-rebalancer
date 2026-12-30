@@ -6,6 +6,6 @@ import PortfolioWizard from '../../../src/pages/PortfolioWizard';
 document.body.innerHTML = '<div id="test-root"></div>';
 createRoot(document.getElementById('test-root')!).render(
   <QueryClientProvider client={new QueryClient()}>
-    <PortfolioWizard onNavigate={() => {}} publicKey="GA2C5RFPE6GCKIG3EQRUUYYTQ27WXYVHTP73HZY4MDF4M7Q2W4M2OWH7" />
+    <PortfolioWizard onNavigate={() => {}} publicKey="GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57" />
   </QueryClientProvider>,
 );

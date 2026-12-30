@@ -21,7 +21,6 @@ import { useCreatePortfolioMutation } from '../hooks/mutations/usePortfolioMutat
 import { remainingAllocation } from '../utils/calculations';
 import AssetSelector from '../components/AssetSelector';
 import ThemeToggle from '../components/ThemeToggle';
-import { walletManager } from '../utils/walletManager';
 import { saveWizardDraft, loadWizardDraft, clearWizardDraft } from '../utils/wizardDraft';
 import { decimalSeparator, formatDcaAmount, MAX_DCA_AMOUNT, parseDcaAmount } from '../utils/dcaAmount';
 
@@ -107,7 +106,7 @@ const PortfolioWizard: React.FC<PortfolioWizardProps> = ({ onNavigate, publicKey
 
   
   const [error, setError] = useState<string | null>(null);
-  const [isSigning, setIsSigning] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [shareHash, setShareHash] = useState<string | null>(null);
   const [copiedShare, setCopiedShare] = useState<boolean>(false);
@@ -248,25 +247,16 @@ const PortfolioWizard: React.FC<PortfolioWizardProps> = ({ onNavigate, publicKey
   };
 
  
-  const handleSignAndSubmit = async () => {
+  const handleSubmit = async () => {
     if (!publicKey) {
-      setError('Please connect your Freighter wallet to sign the transaction.');
+      setError('Please connect your wallet to create a portfolio.');
       return;
     }
 
-    setIsSigning(true);
+    setIsSubmitting(true);
     setError(null);
 
     try {
-      
-      const mockXdr = 'AAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAQAAAAAAAAAA';
-      try {
-        await walletManager.signTransaction(mockXdr);
-      } catch (signErr: any) {
-        console.warn('Freighter sign bypassed or failed, proceeding with fallback logic', signErr);
-      }
-
-      
       const allocationsMap: Record<string, number> = {};
       allocations.forEach(item => {
         allocationsMap[item.asset] = item.percentage;
@@ -312,7 +302,7 @@ const PortfolioWizard: React.FC<PortfolioWizardProps> = ({ onNavigate, publicKey
     } catch (err: any) {
       setError(err.message || 'An error occurred while creating your portfolio.');
     } finally {
-      setIsSigning(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -331,7 +321,7 @@ const PortfolioWizard: React.FC<PortfolioWizardProps> = ({ onNavigate, publicKey
     'Set Allocations',
     'Configure Rules',
     ...(strategy === 'dca' ? ['DCA Schedule'] : []),
-    'Review & Sign',
+    'Review',
     'Success!'
   ];
   const reviewStep = strategy === 'dca' ? 5 : 4;
@@ -706,13 +696,13 @@ const PortfolioWizard: React.FC<PortfolioWizardProps> = ({ onNavigate, publicKey
             </div>
           )}
 
-          {/* STEP 4: Review & Sign with Freighter */}
+          {/* STEP 4: Review */}
           {step === reviewStep && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-xl font-bold mb-1">Step {reviewStep}: Review & Sign</h2>
+                <h2 className="text-xl font-bold mb-1">Step {reviewStep}: Review</h2>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Confirm all details below and sign using your Freighter wallet.
+                  Check the details below, then create your portfolio.
                 </p>
               </div>
 
@@ -773,7 +763,7 @@ const PortfolioWizard: React.FC<PortfolioWizardProps> = ({ onNavigate, publicKey
                     <Wallet className="w-5 h-5 shrink-0" />
                     <div>
                       <span className="font-bold block">Wallet Connection Required</span>
-                      <span className="opacity-90">Please connect your Freighter wallet to continue.</span>
+                      <span className="opacity-90">Please connect your wallet to continue.</span>
                     </div>
                   </div>
                 )}
@@ -791,7 +781,7 @@ const PortfolioWizard: React.FC<PortfolioWizardProps> = ({ onNavigate, publicKey
               <div>
                 <h2 className="text-2xl font-bold mb-2">Portfolio Created Successfully!</h2>
                 <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-                  Your automated rebalancing strategy has been signed and registered on the network.
+                  Your automated rebalancing strategy is saved.
                 </p>
               </div>
 
@@ -845,17 +835,17 @@ const PortfolioWizard: React.FC<PortfolioWizardProps> = ({ onNavigate, publicKey
 
               {step === reviewStep ? (
                 <button
-                  onClick={handleSignAndSubmit}
-                  disabled={!canGoForward() || isSigning}
+                  onClick={handleSubmit}
+                  disabled={!canGoForward() || isSubmitting}
                   className="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 px-3 sm:px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white disabled:bg-blue-300 dark:disabled:bg-blue-800/50 disabled:cursor-not-allowed font-semibold rounded-xl text-sm transition-all shadow-md shadow-blue-500/10"
                 >
-                  {isSigning ? (
+                  {isSubmitting ? (
                     <>
-                      <RefreshCw className="w-4 h-4 animate-spin" /> Signing...
+                      <RefreshCw className="w-4 h-4 animate-spin" /> Creating...
                     </>
                   ) : (
                     <>
-                      <Wallet className="w-4 h-4" /> Sign with Freighter
+                      <Check className="w-4 h-4" /> Create portfolio
                     </>
                   )}
                 </button>

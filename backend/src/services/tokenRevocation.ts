@@ -5,12 +5,14 @@ import { getRedisClientOptions } from '../config/redisConnectionOptions.js'
 
 const REVOKED_PREFIX = 'revoked_token:'
 const REVOKED_USER_PREFIX = 'revoked_user:'
+const CLAIM_PREFIX = 'claimed_once:'
 const REVOKED_USER_TTL_SEC = 7 * 24 * 60 * 60
 
 class TokenRevocationService {
     private redis: Redis | null = null
     private fallbackSet: Set<string> = new Set()
     private fallbackUserSet: Set<string> = new Set()
+    private claimed: Map<string, number> = new Map()
     private useRedis = false
     private initialized = false
     /** Single in-flight init promise shared by all concurrent callers. */
@@ -88,6 +90,33 @@ class TokenRevocationService {
         return this.fallbackSet.has(tokenHash)
     }
 
+    /**
+     * Claims a key once. Returns true for the first caller and false for every
+     * later one until the key expires. All instances share claims through Redis;
+     * without Redis they are kept per process.
+     */
+    async claimOnce(key: string, ttlSeconds: number): Promise<boolean> {
+        await this.ensureInit()
+        const now = Date.now()
+        for (const [claimedKey, expiresAt] of this.claimed) {
+            if (expiresAt <= now) this.claimed.delete(claimedKey)
+        }
+        if (this.claimed.has(key)) return false
+        const ttl = Math.max(1, Math.ceil(ttlSeconds))
+        this.claimed.set(key, now + ttl * 1000)
+
+        if (this.useRedis && this.redis) {
+            try {
+                return (await this.redis.set(`${CLAIM_PREFIX}${key}`, '1', 'EX', ttl, 'NX')) === 'OK'
+            } catch (err) {
+                logger.error('[TOKEN_REVOCATION] Failed to share a claim, keeping it in this process only', {
+                    error: err instanceof Error ? err.message : String(err),
+                })
+            }
+        }
+        return true
+    }
+
     async revokeAllForUser(userAddress: string): Promise<void> {
         await this.ensureInit()
         if (this.useRedis && this.redis) {
@@ -125,6 +154,7 @@ class TokenRevocationService {
     _resetForTest(): void {
         this.fallbackSet.clear()
         this.fallbackUserSet.clear()
+        this.claimed.clear()
         this.initialized = false
         this.initPromise = null
         this.useRedis = false

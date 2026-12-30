@@ -1,3 +1,4 @@
+import { StrKey } from '@stellar/stellar-sdk';
 import { z } from 'zod';
 import {
   notificationEventsSchema,
@@ -151,6 +152,14 @@ export const challengeSchema = z.object({
 export const loginSchema = z.object({
     address: z.string().min(1, 'address is required').trim(),
     signature: z.string().min(1, 'signature is required').trim()
+}).strict();
+
+export const walletChallengeSchema = z.object({
+    address: z.string().trim().refine((value) => StrKey.isValidEd25519PublicKey(value), 'address must be a Stellar account (G...)')
+}).strict();
+
+export const walletLoginSchema = z.object({
+    transaction: z.string().trim().min(1, 'transaction is required').max(8192, 'transaction is too large')
 }).strict();
 
 export const refreshTokenSchema = z.object({

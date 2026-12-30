@@ -1,4 +1,16 @@
+import { SignInError } from '../services/authService'
 import { WalletError } from '../utils/walletAdapters'
+
+/** What to tell the user when the wallet connected but signing in did not work. */
+export function describeSignInError(err: unknown): string {
+    if (err instanceof WalletError && err.code === 'USER_DECLINED') {
+        return 'You declined the sign-in request in your wallet, so you are not signed in. Connect your wallet again when you are ready.'
+    }
+    if (err instanceof WalletError || err instanceof SignInError) {
+        return `Wallet connected but sign-in failed. ${err.message}`
+    }
+    return 'Wallet connected but authentication failed. Please try reconnecting your wallet.'
+}
 
 export function isAuthServiceUnavailable(err: unknown): boolean {
     const msg = String((err as { message?: string })?.message ?? '')
@@ -110,8 +122,7 @@ export async function runWalletReconnectBoot(
                 }
                 return {
                     outcome: 'auth_failed',
-                    message:
-                        'Wallet reconnected but authentication failed. Please reconnect your wallet to try again.',
+                    message: describeSignInError(authErr),
                 }
             }
             return { outcome: 'dashboard', publicKey: pk }
