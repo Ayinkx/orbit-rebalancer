@@ -29,12 +29,15 @@ pub use oracle::*;
 use strategies::dca;
 pub use reflector::*;
 pub use types::*;
-pub use events::emit_dca_executed;
 pub use strategies::*;
 
 #[contract]
 pub struct PortfolioRebalancer;
 
+/// Returns the ledger time and refuses a clock that runs backwards.
+///
+/// There is no limit on how far time may move forward: any quiet period, however
+/// long, is normal for a contract that is only called when someone needs it.
 fn guard_ledger_timestamp(env: &Env) -> u64 {
     let current = env.ledger().timestamp();
     let last: Option<u64> = env.storage().instance().get(&DataKey::LastTimestamp);
@@ -42,9 +45,6 @@ fn guard_ledger_timestamp(env: &Env) -> u64 {
     if let Some(last_ts) = last {
         if current < last_ts {
             panic!("Timestamp drift: time moved backward");
-        }
-        if current > last_ts.saturating_add(MAX_TIMESTAMP_DRIFT_SECONDS) {
-            panic!("Timestamp drift: too far in the future");
         }
     }
 
@@ -1671,17 +1671,9 @@ impl PortfolioRebalancer {
             .persistent()
             .remove(&DataKey::RebalanceHistory(portfolio_id));
 
-        // Decrement portfolio count for user
-        let user_count: u32 = env
-            .storage()
-            .persistent()
-            .get(&DataKey::UserPortfolioCount(portfolio.user.clone()))
-            .unwrap_or(0);
-        if user_count > 0 {
-            env.storage()
-                .persistent()
-                .set(&DataKey::UserPortfolioCount(portfolio.user.clone()), &(user_count - 1));
-        }
+        stop_loss::clear_stop_losses(&env, portfolio_id, &portfolio);
+
+        portfolio_ops::decrement_portfolio_count(&env, &portfolio.user);
         
         // Emit portfolio_closed event
         env.events().publish(

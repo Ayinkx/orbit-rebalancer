@@ -5,42 +5,25 @@
 # Default target
 all: build
 
-# Build the contract
+WASM = target/wasm32v1-none/release/portfolio_rebalancer.wasm
+
+# Build the release WASM. `stellar contract build` also optimizes it. A plain
+# `cargo build` is not enough: the Soroban SDK refuses to build that way.
 build:
-	cargo build --target wasm32-unknown-unknown --release
+	stellar contract build
 	@$(MAKE) hash
 
-# Build with optimization
-build-optimized:
-	cargo build --target wasm32-unknown-unknown --release
-	@if command -v soroban >/dev/null 2>&1; then \
-		soroban contract optimize --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm; \
-	else \
-		echo "Soroban CLI not found. Install it for optimization."; \
-	fi
-	@$(MAKE) hash
+# Kept for scripts that call the old name
+build-optimized: build
 
-# Calculate WASM hash
+# Print the WASM hash
 hash:
-	@if [ -f target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm ]; then \
-		if command -v sha256sum >/dev/null 2>&1; then \
-			echo -n "WASM Hash (Release):    " && sha256sum target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm | cut -d' ' -f1; \
-		elif command -v shasum >/dev/null 2>&1; then \
-			echo -n "WASM Hash (Release):    " && shasum -a 256 target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm | cut -d' ' -f1; \
-		else \
-			echo -n "WASM Hash (Release):    " && openssl dgst -sha256 target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm | awk '{print $$NF}'; \
-		fi; \
+	@if [ ! -f $(WASM) ]; then \
+		echo "$(WASM) not found. Build it first."; \
+	elif command -v sha256sum >/dev/null 2>&1; then \
+		echo "WASM hash: $$(sha256sum $(WASM) | cut -d' ' -f1)"; \
 	else \
-		echo "WASM target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm not found. Build it first."; \
-	fi
-	@if [ -f target/wasm32-unknown-unknown/release/portfolio_rebalancer.optimized.wasm ]; then \
-		if command -v sha256sum >/dev/null 2>&1; then \
-			echo -n "WASM Hash (Optimized):  " && sha256sum target/wasm32-unknown-unknown/release/portfolio_rebalancer.optimized.wasm | cut -d' ' -f1; \
-		elif command -v shasum >/dev/null 2>&1; then \
-			echo -n "WASM Hash (Optimized):  " && shasum -a 256 target/wasm32-unknown-unknown/release/portfolio_rebalancer.optimized.wasm | cut -d' ' -f1; \
-		else \
-			echo -n "WASM Hash (Optimized):  " && openssl dgst -sha256 target/wasm32-unknown-unknown/release/portfolio_rebalancer.optimized.wasm | awk '{print $$NF}'; \
-		fi; \
+		echo "WASM hash: $$(shasum -a 256 $(WASM) | cut -d' ' -f1)"; \
 	fi
 
 # Run integration tests
@@ -80,13 +63,13 @@ deploy-testnet:
 		echo "Error: STELLAR_SECRET_KEY environment variable is required"; \
 		exit 1; \
 	fi
-	@if command -v soroban >/dev/null 2>&1; then \
-		soroban contract deploy \
-			--wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+	@if command -v stellar >/dev/null 2>&1; then \
+		stellar contract deploy \
+			--wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
 			--source $(STELLAR_SECRET_KEY) \
 			--network testnet; \
 	else \
-		echo "Error: Soroban CLI is required for deployment"; \
+		echo "Error: Stellar CLI is required for deployment"; \
 		exit 1; \
 	fi
 
@@ -100,13 +83,13 @@ deploy-mainnet:
 			echo "Error: STELLAR_SECRET_KEY environment variable is required"; \
 			exit 1; \
 		fi; \
-		if command -v soroban >/dev/null 2>&1; then \
-			soroban contract deploy \
-				--wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+		if command -v stellar >/dev/null 2>&1; then \
+			stellar contract deploy \
+				--wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
 				--source $(STELLAR_SECRET_KEY) \
 				--network mainnet; \
 		else \
-			echo "Error: Soroban CLI is required for deployment"; \
+			echo "Error: Stellar CLI is required for deployment"; \
 			exit 1; \
 		fi; \
 	else \
@@ -124,24 +107,24 @@ init-contract:
 		REFLECTOR_ADDR="CDSWUUXGPWDZG76ISK6SUCVPZJMD5YUV66J2FXFXFGDX25XKZJIEITAO"; \
 		echo "REFLECTOR_ADDRESS not set, using default mock/testnet address $$REFLECTOR_ADDR"; \
 	fi; \
-	soroban contract invoke \
+	stellar contract invoke \
 		--id $(CONTRACT_ID) \
 		--source $(STELLAR_SECRET_KEY) \
 		--network $(STELLAR_NETWORK) \
 		-- initialize \
-		--admin $$(soroban keys address deployer) \
+		--admin $$(stellar keys address deployer) \
 		--reflector_address $$REFLECTOR_ADDR
 
 # Install required tools
 install-tools:
 	@echo "Installing required tools..."
-	@if ! command -v soroban >/dev/null 2>&1; then \
-		echo "Installing Soroban CLI..."; \
-		cargo install --locked soroban-cli; \
+	@if ! command -v stellar >/dev/null 2>&1; then \
+		echo "Installing Stellar CLI..."; \
+		cargo install --locked stellar-cli; \
 	fi
-	@if ! rustup target list --installed | grep -q wasm32-unknown-unknown; then \
+	@if ! rustup target list --installed | grep -q wasm32v1-none; then \
 		echo "Adding WASM target..."; \
-		rustup target add wasm32-unknown-unknown; \
+		rustup target add wasm32v1-none; \
 	fi
 
 # Local Soroban testnet bootstrap for fresh clones
@@ -151,29 +134,29 @@ setup-testnet:
 		echo "Error: rustup is required (https://rustup.rs/)"; \
 		exit 1; \
 	fi
-	@if ! rustup target list --installed | grep -q wasm32-unknown-unknown; then \
+	@if ! rustup target list --installed | grep -q wasm32v1-none; then \
 		echo "Adding WASM target..."; \
-		rustup target add wasm32-unknown-unknown; \
+		rustup target add wasm32v1-none; \
 	fi
-	@if ! command -v soroban >/dev/null 2>&1; then \
-		echo "Installing soroban-cli via cargo..."; \
-		cargo install --locked soroban-cli; \
+	@if ! command -v stellar >/dev/null 2>&1; then \
+		echo "Installing stellar-cli via cargo..."; \
+		cargo install --locked stellar-cli; \
 	fi
-	@if ! soroban keys address deployer >/dev/null 2>&1; then \
+	@if ! stellar keys address deployer >/dev/null 2>&1; then \
 		echo "Creating local deployer identity..."; \
-		soroban keys generate deployer; \
+		stellar keys generate deployer; \
 	fi
-	@if ! soroban network ls | grep -q '^testnet$$'; then \
+	@if ! stellar network ls | grep -q '^testnet$$'; then \
 		echo "Adding Soroban testnet network profile..."; \
-		soroban network add testnet \
+		stellar network add testnet \
 			--rpc-url https://soroban-testnet.stellar.org \
 			--network-passphrase "Test SDF Network ; September 2015"; \
 	fi
 	@echo "Soroban testnet setup complete."
 	@echo "Next steps:"
-	@echo "  1) Fund deployer: soroban keys address deployer"
+	@echo "  1) Fund deployer: stellar keys address deployer"
 	@echo "  2) Build: make build"
-	@echo "  3) Deploy: soroban contract deploy --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm --source deployer --network testnet"
+	@echo "  3) Deploy: stellar contract deploy --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm --source deployer --network testnet"
 	@echo "  For more commands, see docs/soroban-cookbook.md"
 
 # Snapshot diff: compare two snapshot directories or files

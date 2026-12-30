@@ -1,7 +1,12 @@
 use soroban_sdk::{Address, Env, Map, Symbol};
 use crate::reflector::ReflectorClient;
-use crate::types::{CircuitBreakerConfig, DataKey, Error, PauseReason, MIN_CIRCUIT_BREAKER_WINDOW_SECONDS};
+use crate::types::{CircuitBreakerConfig, Error, PauseReason, MIN_CIRCUIT_BREAKER_WINDOW_SECONDS};
 
+/// Refuses a rebalance while a price is too far from its recent average.
+///
+/// The threshold is each portfolio's own setting, so a trip concerns only the
+/// portfolio being rebalanced. It clears by itself once the price settles; the
+/// contract-wide stop stays in the admin's hands (`set_emergency_stop`).
 pub fn check_volatility(
     env: &Env,
     config: &CircuitBreakerConfig,
@@ -29,20 +34,11 @@ pub fn check_volatility(
                 let deviation_bps = (diff_abs * 10000) / historical_price;
                 
                 if deviation_bps > config.spike_threshold_bps as i128 {
-                    // Engage the same EmergencyStop guard `set_emergency_stop`
-                    // uses, not just the reason — otherwise the trip is
-                    // recorded but deposits/withdrawals/rebalances (which all
-                    // gate on `DataKey::EmergencyStop`) stay unblocked.
-                    env.storage().instance().set(&DataKey::EmergencyStop, &true);
-                    env.storage()
-                        .instance()
-                        .set(&DataKey::ContractPauseReason, &PauseReason::VolatilityCircuitBreaker);
-
                     env.events().publish(
                         (Symbol::new(env, "circuit_breaker_tripped"), asset.clone()),
                         (deviation_bps, PauseReason::VolatilityCircuitBreaker, env.ledger().timestamp() + config.window_seconds)
                     );
-                    return Err(Error::EmergencyStop);
+                    return Err(Error::CircuitBreakerTripped);
                 }
             }
         }

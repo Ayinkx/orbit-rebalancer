@@ -55,7 +55,7 @@ This produces `contracts/bench_results.json` with the following schema:
 ]
 ```
 
-CI artifact `bench-results-json` is uploaded on pull requests so that tooling can diff benchmark regressions across commits. See `.github/workflows/contract-smoke.yml` for the pipeline integration.
+The format is stable so that tooling can diff benchmark regressions across commits. No GitHub workflow uploads it at the moment.
 
 ---
 

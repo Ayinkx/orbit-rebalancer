@@ -30,7 +30,7 @@ fn create_token_and_mint(env: &Env, admin: &Address, to: &Address, amount: i128)
 ///
 /// `all_events()` relies on `env.events().all()`, which drops events that were
 /// emitted inside a *failed* contract invocation (`failed_call`). The circuit
-/// breaker emits its event right before returning `Err(EmergencyStop)` from
+/// breaker emits its event right before returning an error from
 /// `check_volatility`, so those events are only visible via `env.host()`.
 fn has_host_event(env: &Env, symbol: &str) -> bool {
     let host_events = env.host().get_events().unwrap().0;
@@ -813,9 +813,7 @@ fn test_rebalance_applies_non_zero_fee_to_trade_amount() {
     };
     client.set_fee_config(&config);
 
-    // Fee config changes are timelocked: apply the queued config before
-    // creating the portfolio so the ledger-timestamp drift guard stays within
-    // bounds for the subsequent rebalance.
+    // Fee config changes are timelocked, so apply the queued config first.
     env.ledger().with_mut(|li| {
         li.timestamp = 10000 + TIMELOCK_DELAY_SECONDS + 1;
     });
@@ -4329,9 +4327,7 @@ fn test_fee_transfer_to_recipient() {
     };
     client.set_fee_config(&fee_config);
 
-    // Fee config changes are timelocked: apply the queued config before
-    // creating the portfolio so the ledger-timestamp drift guard stays within
-    // bounds for the subsequent rebalance.
+    // Fee config changes are timelocked, so apply the queued config first.
     env.ledger().with_mut(|li| {
         li.timestamp = TIMELOCK_DELAY_SECONDS + 1;
     });
@@ -4393,7 +4389,7 @@ fn test_fee_transfer_to_recipient() {
 }
 
 #[test]
-fn test_circuit_breaker_persists_pause_reason() {
+fn test_circuit_breaker_trip_is_reported_without_stopping_the_contract() {
     let env = Env::default();
     env.mock_all_auths();
     let contract_id = env.register_contract(None, PortfolioRebalancer);
@@ -4414,8 +4410,7 @@ fn test_circuit_breaker_persists_pause_reason() {
     let initial_reason = client.get_contract_pause_reason();
     assert_eq!(initial_reason, PauseReason::None);
     
-    // Simulate circuit breaker trip by calling check_volatility with extreme price deviation
-    // This would normally be called internally, but we're testing the persistence logic
+    // Trip the breaker directly with an extreme price deviation.
     let config = CircuitBreakerConfig {
         spike_threshold_bps: 100, // 1% threshold
         window_seconds: 3600,
@@ -4430,8 +4425,7 @@ fn test_circuit_breaker_persists_pause_reason() {
         crate::circuit_breaker::check_volatility(&env, &config, &reflector_client, &current_prices)
     });
     
-    // Should return EmergencyStop error
-    assert_eq!(result, Err(Error::EmergencyStop));
+    assert_eq!(result, Err(Error::CircuitBreakerTripped));
 
     // Verify circuit_breaker_tripped event was emitted. Note: this must be
     // checked before the client call below, because each subsequent client
@@ -4441,9 +4435,8 @@ fn test_circuit_breaker_persists_pause_reason() {
         "circuit_breaker_tripped event should be emitted"
     );
 
-    // Verify pause reason was persisted as VolatilityCircuitBreaker
-    let pause_reason = client.get_contract_pause_reason();
-    assert_eq!(pause_reason, PauseReason::VolatilityCircuitBreaker);
+    // One portfolio's setting must not pause the contract for everybody else.
+    assert_eq!(client.get_contract_pause_reason(), PauseReason::None);
 }
 
 #[test]
@@ -4498,7 +4491,7 @@ fn test_circuit_breaker_boundary_at_threshold_does_not_trip() {
 }
 
 #[test]
-fn test_circuit_breaker_boundary_just_above_threshold_trips_with_exact_reason() {
+fn test_circuit_breaker_boundary_just_above_threshold_trips() {
     let env = Env::default();
     env.mock_all_auths();
     let contract_id = env.register_contract(None, PortfolioRebalancer);
@@ -4528,7 +4521,7 @@ fn test_circuit_breaker_boundary_just_above_threshold_trips_with_exact_reason() 
 
     assert_eq!(
         result,
-        Err(Error::EmergencyStop),
+        Err(Error::CircuitBreakerTripped),
         "a deviation one bps past the threshold must trip the circuit breaker"
     );
 
@@ -4542,27 +4535,8 @@ fn test_circuit_breaker_boundary_just_above_threshold_trips_with_exact_reason() 
         "circuit_breaker_tripped event should be emitted"
     );
 
-    let pause_reason = client.get_contract_pause_reason();
-    assert_eq!(
-        pause_reason,
-        PauseReason::VolatilityCircuitBreaker,
-        "trip must store VolatilityCircuitBreaker specifically, got {:?} instead",
-        pause_reason
-    );
-    // Belt-and-suspenders: make sure a wrong-but-still-"paused" variant can't
-    // slip past a looser assertion by accident.
-    assert_ne!(pause_reason, PauseReason::AdminEmergency);
-    assert_ne!(pause_reason, PauseReason::UserPaused);
-    assert_ne!(pause_reason, PauseReason::CooldownActive);
-    // check_volatility() now flips DataKey::EmergencyStop alongside
-    // ContractPauseReason, so the trip actually blocks further calls —
-    // not just records a reason nothing else checks.
-    let result = client.try_execute_rebalance(&pid, &Map::new(&env));
-    assert_eq!(
-        result,
-        Err(Ok(Error::EmergencyStop)),
-        "a circuit breaker trip must actually block execute_rebalance, not just record a reason"
-    );
+    assert_eq!(client.get_contract_pause_reason(), PauseReason::None);
+    let _ = pid;
 }
 
 #[test]
@@ -4614,16 +4588,13 @@ fn test_per_portfolio_circuit_breaker_config() {
     let result1 = env.as_contract(&contract_id, || {
         crate::circuit_breaker::check_volatility(&env, &config1, &reflector_client, &current_prices)
     });
-    assert_eq!(result1, Err(Error::EmergencyStop));
+    assert_eq!(result1, Err(Error::CircuitBreakerTripped));
     
     // Portfolio 2 with 10% threshold should not trip
     let result2 = env.as_contract(&contract_id, || {
         crate::circuit_breaker::check_volatility(&env, &config2, &reflector_client, &current_prices)
     });
     assert_eq!(result2, Ok(()));
-    
-    // Reset pause reason for next test
-    client.set_emergency_stop(&false);
     
     // Test that portfolio 2 trips at 15% deviation
     let mut high_prices = Map::new(&env);
@@ -4633,7 +4604,7 @@ fn test_per_portfolio_circuit_breaker_config() {
     let result2_high = env.as_contract(&contract_id, || {
         crate::circuit_breaker::check_volatility(&env, &config2, &reflector_client, &high_prices)
     });
-    assert_eq!(result2_high, Err(Error::EmergencyStop));
+    assert_eq!(result2_high, Err(Error::CircuitBreakerTripped));
 }
 
 #[test]
@@ -5398,7 +5369,7 @@ fn test_rebalance_rejected_during_high_volatility() {
     });
 
     let result = client.try_execute_rebalance(&pid, &Map::new(&env));
-    assert_eq!(result, Err(Ok(Error::EmergencyStop)));
+    assert_eq!(result, Err(Ok(Error::CircuitBreakerTripped)));
 }
 
 #[test]
@@ -8394,3 +8365,168 @@ fn test_target_weight_invariant_failure_is_atomic_across_withdraw() {
     assert_eq!(client.try_check_invariants(&pid), Ok(Ok(())));
 }
 
+/// A contract with one admin, one user and a working price source at t = 10_000.
+fn setup_with_reflector<'a>(
+    env: &Env,
+    register_reflector: impl Fn(&Env) -> Address,
+) -> (PortfolioRebalancerClient<'a>, Address, Address) {
+    env.mock_all_auths();
+    env.ledger().with_mut(|li| li.timestamp = 10_000);
+    let contract_id = env.register_contract(None, PortfolioRebalancer);
+    let client = PortfolioRebalancerClient::new(env, &contract_id);
+    let admin = Address::generate(env);
+    client.initialize(&admin, &register_reflector(env));
+    (client, admin, Address::generate(env))
+}
+
+fn mock_reflector(env: &Env) -> Address {
+    env.register_contract(None, reflector_contract::MockReflector)
+}
+
+#[test]
+fn test_contract_still_works_after_a_long_quiet_period() {
+    let env = Env::default();
+    let (client, admin, user) = setup_with_reflector(&env, mock_reflector);
+
+    let asset1 = create_token_and_mint(&env, &admin, &user, 200_0000000);
+    let asset2 = create_token_and_mint(&env, &admin, &user, 200_0000000);
+    let mut allocations = Map::new(&env);
+    allocations.set(asset1.clone(), 5000);
+    allocations.set(asset2.clone(), 5000);
+    let pid = create_portfolio_with_defaults(&env, &client, &user, &allocations, 5, 50);
+    client.deposit(&pid, &asset1, &120_0000000, &String::from_str(&env, ""));
+    client.deposit(&pid, &asset2, &80_0000000, &String::from_str(&env, ""));
+
+    // Nobody touches the contract for a month.
+    env.ledger().with_mut(|li| li.timestamp += 30 * 24 * 3600);
+
+    client.execute_rebalance(&pid, &Map::new(&env));
+    assert_eq!(client.get_portfolio(&pid).last_rebalance, env.ledger().timestamp());
+    create_portfolio_with_defaults(&env, &client, &user, &allocations, 5, 50);
+}
+
+#[test]
+fn test_circuit_breaker_trip_in_a_batch_only_affects_that_portfolio() {
+    let env = Env::default();
+    let (client, admin, sensitive_user) = setup_with_reflector(&env, |env| {
+        env.register_contract(None, reflector_volatile::VolatileReflector)
+    });
+    let other_user = Address::generate(&env);
+
+    let asset = create_token_and_mint(&env, &admin, &sensitive_user, 1_000);
+    StellarAssetClient::new(&env, &asset).mint(&other_user, &1_000);
+    let mut allocations = Map::new(&env);
+    allocations.set(asset.clone(), 10000);
+    let sensitive = create_portfolio_with_defaults(&env, &client, &sensitive_user, &allocations, 5, 50);
+    let other = create_portfolio_with_defaults(&env, &client, &other_user, &allocations, 5, 50);
+    client.set_pf_circuit_breaker(&sensitive, &1, &3600);
+    client.deposit(&sensitive, &asset, &1_000, &String::from_str(&env, ""));
+
+    env.ledger().with_mut(|li| li.timestamp += REBALANCE_COOLDOWN_SECONDS + 1);
+    let results = client.batch_rebalance(&vec![&env, sensitive]);
+    assert_eq!(
+        results.get(0).unwrap().result,
+        BatchRebalanceResultStatus::Failed(Error::CircuitBreakerTripped)
+    );
+
+    assert_eq!(client.get_contract_pause_reason(), PauseReason::None);
+    client.deposit(&other, &asset, &1_000, &String::from_str(&env, ""));
+    assert_eq!(client.get_portfolio(&other).current_balances.get(asset), Some(1_000));
+}
+
+#[test]
+fn test_dca_moves_the_purchased_tokens_into_the_portfolio() {
+    let env = Env::default();
+    let (client, admin, user) = setup_with_reflector(&env, mock_reflector);
+    let funds = 1_000_000_000;
+    let assets = [
+        (create_token_and_mint(&env, &admin, &user, funds), 4000u32, 40_000_000i128),
+        (create_token_and_mint(&env, &admin, &user, funds), 3500, 35_000_000),
+        (create_token_and_mint(&env, &admin, &user, funds), 2500, 25_000_000),
+    ];
+    let mut allocations = Map::new(&env);
+    for (asset, pct, _) in assets.iter() {
+        allocations.set(asset.clone(), *pct);
+    }
+    let pid = create_portfolio_with_defaults(&env, &client, &user, &allocations, 5, 50);
+
+    let interval = 604_800;
+    client.configure_dca(&pid, &true, &100_000_000, &interval);
+    assert_eq!(client.try_execute_dca(&pid), Err(Ok(Error::InvalidCooldown)));
+
+    env.ledger().with_mut(|li| li.timestamp += interval);
+    client.execute_dca(&pid);
+    assert!(
+        env.auths().iter().any(|(signer, _)| *signer == user),
+        "the steward pays, so the steward must sign"
+    );
+
+    let portfolio = client.get_portfolio(&pid);
+    for (asset, _, share) in assets.iter() {
+        let token = TokenClient::new(&env, asset);
+        assert_eq!(portfolio.current_balances.get(asset.clone()), Some(*share));
+        assert_eq!(token.balance(&client.address), *share);
+        assert_eq!(token.balance(&user), funds - share);
+    }
+
+    // The next purchase is one interval later, and the money can be taken out again.
+    assert_eq!(client.try_execute_dca(&pid), Err(Ok(Error::InvalidCooldown)));
+    client.withdraw(&pid, &assets[0].0, &40_000_000);
+    assert_eq!(TokenClient::new(&env, &assets[0].0).balance(&user), funds);
+}
+
+#[test]
+fn test_dca_requires_a_signature_and_respects_the_emergency_stop() {
+    let env = Env::default();
+    let (client, admin, user) = setup_with_reflector(&env, mock_reflector);
+    let asset = create_token_and_mint(&env, &admin, &user, 1_000);
+    let mut allocations = Map::new(&env);
+    allocations.set(asset.clone(), 10000);
+    let pid = create_portfolio_with_defaults(&env, &client, &user, &allocations, 5, 50);
+    client.configure_dca(&pid, &true, &1_000, &3600);
+    env.ledger().with_mut(|li| li.timestamp += 3600);
+
+    client.set_emergency_stop(&true);
+    assert_eq!(client.try_execute_dca(&pid), Err(Ok(Error::EmergencyStop)));
+    client.set_emergency_stop(&false);
+
+    env.set_auths(&[]);
+    assert!(client.try_execute_dca(&pid).is_err());
+    assert_eq!(client.get_portfolio(&pid).current_balances.get(asset), None);
+}
+
+#[test]
+fn test_split_and_merge_keep_the_portfolio_count_right() {
+    let env = Env::default();
+    let (client, admin, user) = setup_with_reflector(&env, mock_reflector);
+    let asset = create_token_and_mint(&env, &admin, &user, 1_000);
+    let mut allocations = Map::new(&env);
+    allocations.set(asset.clone(), 10000);
+    client.set_max_portfolios_per_user(&2);
+    let pid = create_portfolio_with_defaults(&env, &client, &user, &allocations, 5, 50);
+    client.deposit(&pid, &asset, &1_000, &String::from_str(&env, ""));
+
+    let new_pid = client.split_portfolio(&pid, &40);
+    assert_eq!(client.get_user_portfolio_count(&user), 2);
+    assert_eq!(client.try_split_portfolio(&pid, &40), Err(Ok(Error::TooManyPortfolios)));
+
+    client.set_stop_loss(&new_pid, &asset, &5);
+    client.merge_portfolios(&new_pid, &pid);
+    assert_eq!(client.get_user_portfolio_count(&user), 1);
+    assert_eq!(client.get_stop_loss(&new_pid, &asset), None);
+    assert_eq!(client.get_portfolio(&pid).current_balances.get(asset), Some(1_000));
+    create_portfolio_with_defaults(&env, &client, &user, &allocations, 5, 50);
+}
+
+#[test]
+fn test_stop_loss_price_must_be_positive() {
+    let env = Env::default();
+    let (client, admin, user) = setup_with_reflector(&env, mock_reflector);
+    let asset = create_token_and_mint(&env, &admin, &user, 1_000);
+    let mut allocations = Map::new(&env);
+    allocations.set(asset.clone(), 10000);
+    let pid = create_portfolio_with_defaults(&env, &client, &user, &allocations, 5, 50);
+
+    assert_eq!(client.try_set_stop_loss(&pid, &asset, &0), Err(Ok(Error::InvalidPrice)));
+    assert_eq!(client.get_stop_loss(&pid, &asset), None);
+}

@@ -1,11 +1,4 @@
-use soroban_sdk::{Env, Address, Symbol, Map};
-
-pub fn emit_dca_executed(env: &Env, invoker: &Address, portfolio_id: u64, amount: i128, purchases: Map<Address, i128>, timestamp: u64) {
-    env.events().publish(
-        (Symbol::new(env, "dca_executed"), invoker.clone(), timestamp),
-        (portfolio_id, amount, purchases),
-    );
-}
+use soroban_sdk::{Env, Address, Symbol};
 
 /// Step 1 of the two-step admin transfer: `current_admin` nominated
 /// `pending_admin`, which does not hold any admin rights until it calls

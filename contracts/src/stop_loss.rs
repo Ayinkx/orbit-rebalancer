@@ -16,6 +16,10 @@ pub fn set_stop_loss(
         .unwrap_or(portfolio.user.clone());
     steward.require_auth();
 
+    if price <= 0 {
+        return Err(Error::InvalidPrice);
+    }
+
     env.storage()
         .persistent()
         .set(&DataKey::StopLoss(portfolio_id, asset.clone()), &price);
@@ -59,6 +63,15 @@ pub fn get_stop_loss(
     env.storage()
         .persistent()
         .get(&DataKey::StopLoss(portfolio_id, asset))
+}
+
+/// Deletes every stop-loss of a portfolio that is being closed or merged away.
+pub fn clear_stop_losses(env: &Env, portfolio_id: u64, portfolio: &Portfolio) {
+    for (asset, _) in portfolio.asset_decimals.iter() {
+        env.storage()
+            .persistent()
+            .remove(&DataKey::StopLoss(portfolio_id, asset));
+    }
 }
 
 pub fn check_stop_losses(
