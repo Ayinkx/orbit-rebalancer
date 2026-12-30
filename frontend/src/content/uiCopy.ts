@@ -35,6 +35,8 @@ export const dashboardCopy = {
     connectWalletRebalance: 'Connect wallet to execute rebalance',
     createPortfolioRebalance: 'Create a real portfolio to enable rebalancing',
     createPortfolio: 'Create Portfolio',
+    noPortfoliosTitle: 'No portfolios yet',
+    noPortfoliosBody: 'Create a portfolio to choose your target allocations and rebalance threshold. Your balances, allocation chart and rebalance history will show up here.',
     cloneAsNew: 'Clone as new',
     deleteMyData: 'Delete my data',
     disconnect: 'Disconnect',
