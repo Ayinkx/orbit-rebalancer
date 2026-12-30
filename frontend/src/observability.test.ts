@@ -23,4 +23,10 @@ describe('observability data sanitization', () => {
         expect(sanitized.message).toBe('request failed with token=[REDACTED]')
         expect(original.message).toContain('super-secret')
     })
+
+    it('redacts a colon-delimited value that contains an equals sign', () => {
+        const value = sanitizeObservabilityText('request failed with token: Zml4dHVyZQ== and auth_token=a=b')
+
+        expect(value).toBe('request failed with token:[REDACTED] and auth_token=[REDACTED]')
+    })
 })
