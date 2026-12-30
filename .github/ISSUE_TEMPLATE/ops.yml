@@ -1,7 +1,7 @@
 name: Operations
 description: Report operational or infrastructure issues
 title: "[OPS] "
-labels: ["devops"]
+labels: ["bug"]
 body:
   - type: textarea
     id: description

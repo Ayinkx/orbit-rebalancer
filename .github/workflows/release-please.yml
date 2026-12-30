@@ -1,9 +1,9 @@
 name: Release Please
 
+# Run by hand from the Actions tab. It opens a pull request, so first allow that
+# under Settings > Actions > General > Workflow permissions.
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: write

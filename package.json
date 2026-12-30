@@ -12,16 +12,16 @@
     "dev:backend": "cd backend && npm run dev",
     "dev:frontend": "cd frontend && npm run dev",
     "build": "npm run build:contracts && npm run build:backend && npm run build:frontend",
-    "build:contracts": "cd contracts && cargo build --release --target wasm32-unknown-unknown",
+    "build:contracts": "cd contracts && stellar contract build",
     "build:backend": "cd backend && npm run build",
     "build:frontend": "cd frontend && npm run build",
     "start": "concurrently \"npm run start:backend\" \"npm run start:frontend\"",
     "start:backend": "cd backend && npm start",
     "start:frontend": "cd frontend && npm run preview",
     "test": "node scripts/run-test-suite.mjs",
-    "test:contracts": "cd contracts && cargo test --features testutils",
+    "test:contracts": "cd contracts && cargo test --features integration",
     "test:backend": "cd backend && npm test",
-    "test:frontend": "cd frontend && npm test",
+    "test:frontend": "cd frontend && npm run test:unit",
     "test:vitest": "vitest run",
     "audit:contracts": "cd contracts && cargo deny check",
     "changelog:update": "conventional-changelog -p conventionalcommits -i CHANGELOG.md -s",
@@ -45,9 +45,7 @@
     "audit:policy": "node scripts/check-npm-audit-baseline.mjs",
     "audit:policy:update": "node scripts/check-npm-audit-baseline.mjs --write-baseline",
     "sbom": "bash scripts/generate-sbom.sh",
-
     "test:chaos": "node scripts/chaos/kill-backend-mid-rebalance.mjs",
-
     "clean": "npm run clean:all",
     "clean:all": "rm -rf backend/dist frontend/dist contracts/target node_modules backend/node_modules frontend/node_modules"
   },
@@ -72,9 +70,8 @@
     "rebalancing",
     "soroban",
     "reflector",
-    "oracle",
-    "hackathon"
+    "oracle"
   ],
-  "author": "Your Name",
+  "author": "Ayinkx",
   "license": "MIT"
 }

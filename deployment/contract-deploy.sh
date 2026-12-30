@@ -58,17 +58,17 @@ print_step "Building optimized contract wasm"
 make -C contracts build-optimized
 
 print_step "Configuring Soroban network profile"
-soroban network add "$STELLAR_NETWORK" --global \
+stellar network add "$STELLAR_NETWORK" \
   --rpc-url "$SOROBAN_RPC_URL" \
   --network-passphrase "$SOROBAN_NETWORK_PASSPHRASE"
 
 print_step "Loading deployer key"
-soroban keys add ci-deployer --global --secret-key "$STELLAR_SECRET_KEY"
-ADMIN_ADDRESS="$(soroban keys address ci-deployer --global)"
+printf '%s\n' "$STELLAR_SECRET_KEY" | stellar keys add ci-deployer --overwrite --secret-key
+ADMIN_ADDRESS="$(stellar keys address ci-deployer)"
 
 print_step "Deploying contract to $DEPLOYMENT_ENVIRONMENT ($STELLAR_NETWORK)"
-CONTRACT_ID="$(soroban contract deploy \
-  --wasm contracts/target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+CONTRACT_ID="$(stellar contract deploy \
+  --wasm contracts/target/wasm32v1-none/release/portfolio_rebalancer.wasm \
   --source ci-deployer \
   --network "$STELLAR_NETWORK")"
 
@@ -77,7 +77,7 @@ if [ -z "$CONTRACT_ID" ]; then
 fi
 
 print_step "Initializing contract"
-soroban contract invoke \
+stellar contract invoke \
   --id "$CONTRACT_ID" \
   --source ci-deployer \
   --network "$STELLAR_NETWORK" \
@@ -104,7 +104,7 @@ print_step "Verifying deployed contract capabilities"
 EXPECTED_CAPABILITY_FLAGS="${EXPECTED_CAPABILITY_FLAGS:-7}"
 EXPECTED_CONTRACT_VERSION="${EXPECTED_CONTRACT_VERSION:-2}"
 EXPECTED_SCHEMA_VERSION="${EXPECTED_SCHEMA_VERSION:-1}"
-CAPABILITIES_RAW="$(soroban contract invoke --id "$CONTRACT_ID" --source ci-deployer --network "$STELLAR_NETWORK" -- capabilities 2>&1)" || fail "Failed to call capabilities() on $CONTRACT_ID: $CAPABILITIES_RAW"
+CAPABILITIES_RAW="$(stellar contract invoke --id "$CONTRACT_ID" --source ci-deployer --network "$STELLAR_NETWORK" -- capabilities 2>&1)" || fail "Failed to call capabilities() on $CONTRACT_ID: $CAPABILITIES_RAW"
 CAPABILITIES="$(printf '%s' "$CAPABILITIES_RAW" | tr -cd '0-9')"
 if [ -z "$CAPABILITIES" ]; then
   fail "capabilities() returned empty output: $CAPABILITIES_RAW"
@@ -113,7 +113,7 @@ if [ "$CAPABILITIES" != "$EXPECTED_CAPABILITY_FLAGS" ]; then
   fail "Capability mismatch: expected $EXPECTED_CAPABILITY_FLAGS but got $CAPABILITIES (raw: $CAPABILITIES_RAW). Deployed WASM does not match expected manifest for this release."
 fi
 printf '[%s] Verified capabilities: %s (expected %s)\n' "contract-deploy" "$CAPABILITIES" "$EXPECTED_CAPABILITY_FLAGS"
-SUMMARY_RAW="$(soroban contract invoke --id "$CONTRACT_ID" --source ci-deployer --network "$STELLAR_NETWORK" -- capability_summary 2>&1)" || fail "Failed to call capability_summary() on $CONTRACT_ID: $SUMMARY_RAW"
+SUMMARY_RAW="$(stellar contract invoke --id "$CONTRACT_ID" --source ci-deployer --network "$STELLAR_NETWORK" -- capability_summary 2>&1)" || fail "Failed to call capability_summary() on $CONTRACT_ID: $SUMMARY_RAW"
 printf '[%s] Verified capability_summary: %s\n' "contract-deploy" "$SUMMARY_RAW"
 if ! printf '%s' "$SUMMARY_RAW" | grep -q "\"version\": *$EXPECTED_CONTRACT_VERSION\|version: *$EXPECTED_CONTRACT_VERSION"; then
   if ! printf '%s' "$SUMMARY_RAW" | grep -q "$EXPECTED_CONTRACT_VERSION"; then

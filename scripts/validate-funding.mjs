@@ -211,8 +211,14 @@ function validateDocument(doc) {
 let text
 try {
   text = readFileSync(FUNDING_FILE, 'utf8')
-} catch {
-  console.error(`[funding] FAIL ${FUNDING_FILE} is missing. Restore it so funding config stays enforced.`)
+} catch (error) {
+  // The file is optional: it exists only once a maintainer has claimed the
+  // project on Drips and knows which address should own it.
+  if (error.code === 'ENOENT') {
+    console.log(`[funding] SKIP no ${FUNDING_FILE}; nothing to validate`)
+    process.exit(0)
+  }
+  console.error(`[funding] FAIL could not read ${FUNDING_FILE}: ${error.message}`)
   process.exit(1)
 }
 
