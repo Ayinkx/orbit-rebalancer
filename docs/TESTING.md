@@ -46,7 +46,7 @@ cargo test --features integration
 stellar contract build
 ```
 
-Building needs the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 25.2 or newer; the Soroban SDK refuses a plain `cargo build` for WASM.
+Building needs the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 25.2 or newer; the Soroban SDK refuses a plain `cargo build` for WASM. The CLI also refuses Rust 1.91.0, so `rust-toolchain.toml` pins 1.91.1.
 
 The `integration` feature includes the tests that call a mock price oracle. Without it they are skipped.
 
@@ -54,14 +54,6 @@ The `integration` feature includes the tests that call a mock price oracle. With
 
 Each job log names the failing test and shows the assertion. The four backend parts always run to the end, so one failure does not hide another.
 
-## Tests that are known to fail
+## Known failures
 
-Three frontend tests fail until the open pull requests that fix them are merged:
-
-| Test | Issue | Fixed by |
-| --- | --- | --- |
-| `src/observability.test.ts` | #1 | #59 |
-| `src/hooks/useNetworkDetection.test.tsx` | #14 | #60 |
-| `src/components/__tests__/Dashboard.test.tsx` | #16 | #61 |
-
-Remove this section once they are in.
+None. If a test fails on a fresh checkout of `main`, please open an issue with its name and output.
