@@ -29,7 +29,7 @@ interface FailedAttemptRecord {
 
 const failedSigAttempts = new Map<string, FailedAttemptRecord>();
 
-function recordFailedSignature(address: string): void {
+export function recordFailedSignature(address: string): void {
   const now = Date.now();
   const record = failedSigAttempts.get(address);
 

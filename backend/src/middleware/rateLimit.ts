@@ -315,6 +315,8 @@ export const protectedCriticalLimiter = [
 export const RATE_LIMIT_ROUTE_POLICIES = {
   "POST /api/auth/challenge": "auth",
   "POST /api/auth/login": "auth",
+  "POST /api/auth/wallet/challenge": "auth",
+  "POST /api/auth/wallet/login": "auth",
   "POST /api/auth/refresh": "auth",
 
   "POST /api/v1/notifications/subscribe": "protectedWrite",

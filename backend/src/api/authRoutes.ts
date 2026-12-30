@@ -10,10 +10,11 @@ import {
     getRecentAuthAuditEvents
 } from '../services/authService.js'
 import { createChallenge, verifyChallenge, InvalidSignatureError } from '../services/stellarAuthService.js'
+import { completeWalletLogin, issueWalletLoginChallenge, WalletLoginError } from '../services/walletLoginService.js'
 import { requireJwt } from '../middleware/requireJwt.js'
 import { authRateLimiter } from '../middleware/rateLimit.js'
 import { validateRequest } from '../middleware/validate.js'
-import { challengeSchema, loginSchema, refreshTokenSchema, logoutSchema, logoutAllSchema } from './validation.js'
+import { challengeSchema, loginSchema, walletChallengeSchema, walletLoginSchema, refreshTokenSchema, logoutSchema, logoutAllSchema } from './validation.js'
 import { ok, fail } from '../utils/apiResponse.js'
 import { getErrorMessage } from '../utils/helpers.js'
 import type { RefreshTokenMetadata } from '../types/index.js'
@@ -95,6 +96,51 @@ router.post('/login', validateRequest(loginSchema, 400), async (req: Request, re
             refreshExpiresIn: tokens.refreshExpiresIn
         })
     } catch (error) {
+        return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
+    }
+})
+
+/**
+ * Start a wallet sign-in. Returns a SEP-10 challenge transaction for the wallet
+ * to sign. It has sequence number 0, so it can never be submitted.
+ *
+ * POST /api/auth/wallet/challenge
+ * Body: { address: string }
+ */
+router.post('/wallet/challenge', validateRequest(walletChallengeSchema, 400), (req: Request, res: Response) => {
+    try {
+        if (!getAuthConfig().enabled) {
+            return fail(res, 503, 'SERVICE_UNAVAILABLE', 'JWT auth not configured (set JWT_SECRET)')
+        }
+        return ok(res, issueWalletLoginChallenge(req.body.address))
+    } catch (error) {
+        return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
+    }
+})
+
+/**
+ * Finish a wallet sign-in with the challenge transaction the wallet signed.
+ *
+ * POST /api/auth/wallet/login
+ * Body: { transaction: string } (base64 XDR)
+ */
+router.post('/wallet/login', validateRequest(walletLoginSchema, 400), async (req: Request, res: Response) => {
+    try {
+        if (!getAuthConfig().enabled) {
+            return fail(res, 503, 'SERVICE_UNAVAILABLE', 'JWT auth not configured (set JWT_SECRET)')
+        }
+        const metadata = extractMetadata(req)
+        const tokens = await completeWalletLogin(req.body.transaction, (address) => issueTokens(address, metadata))
+        return ok(res, {
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+            expiresIn: tokens.expiresIn,
+            refreshExpiresIn: tokens.refreshExpiresIn
+        })
+    } catch (error) {
+        if (error instanceof WalletLoginError) {
+            return fail(res, 401, error.code, error.message)
+        }
         return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
     }
 })

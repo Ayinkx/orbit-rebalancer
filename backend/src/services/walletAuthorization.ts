@@ -3,7 +3,7 @@ import { Keypair, Networks } from '@stellar/stellar-sdk'
 import { logAudit } from '../utils/logger.js'
 
 type Network = 'testnet' | 'mainnet' | 'unknown'
-type Source = 'stellar_challenge' | 'wallet_signature'
+type Source = 'stellar_challenge' | 'wallet_signature' | 'wallet_transaction'
 type Reason = 'challenge_issued' | 'issuing_tokens' | 'authorized' | 'invalid_address'
     | 'missing_challenge' | 'expired_challenge' | 'reused_challenge' | 'invalid_signature' | 'wrong_network'
     | 'token_issuance_failed'

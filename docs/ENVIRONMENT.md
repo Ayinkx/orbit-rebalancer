@@ -323,6 +323,7 @@ Sentry DSNs are project-scoped and do not grant account access, but they can be 
 | Variable | Required | Default | Description | Example | Security Note |
 |---|---|---|---|---|---|
 | `JWT_SECRET` | Conditional | _(empty)_ | JWT signing secret. Must be ≥ 32 characters to enable auth. Auth is disabled when empty. | _(use secrets manager)_ | ⚠️ SECRET — rotate using the grace-period flow. See [rotation guide](#jwt_secret). |
+| `WALLET_LOGIN_DOMAIN` | No | Host of the first `CORS_ORIGINS` entry, else `localhost` | Domain that wallets show when a user signs in. A plain host name of at most 59 characters. | `app.example.com` | Use the domain users see in their browser, so they can recognize the request. |
 | `JWT_PREVIOUS_SECRET` | No | _(empty)_ | Previous JWT secret accepted during key rotation grace period. | _(use secrets manager)_ | ⚠️ SECRET — clear after grace period expires. |
 | `JWT_PREVIOUS_SECRET_GRACE_UNTIL` | No | _(empty)_ | ISO 8601 timestamp until which `JWT_PREVIOUS_SECRET` remains valid. | `2026-07-01T12:00:00Z` | |
 | `JWT_ACCESS_EXPIRY_SEC` | No | `900` | Access token TTL (seconds). | `900` | |

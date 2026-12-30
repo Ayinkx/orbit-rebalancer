@@ -7,6 +7,7 @@ import {
   parseAnalyticsCompactionConfig,
   type AnalyticsCompactionConfig,
 } from "./analyticsCompactionConfig.js";
+import { resolveWalletLoginDomain } from "./walletLogin.js";
 import { logger } from "../utils/logger.js";
 
 export interface StartupConfig {
@@ -190,6 +191,12 @@ export function validateStartupConfigOrThrow(
     .split(",")
     .map((v) => v.trim())
     .filter(Boolean);
+
+  try {
+    resolveWalletLoginDomain(env);
+  } catch (error) {
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
 
   const metricsAllowlist = (env.METRICS_ALLOWLIST || "")
     .split(",")

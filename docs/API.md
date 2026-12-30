@@ -8,9 +8,30 @@ Every endpoint is described in **[backend/openapi.json](../backend/openapi.json)
 
 The server checks who is calling only when `JWT_SECRET` is set (at least 32 characters). Set it on every deployment that other people can reach.
 
-1. `POST /api/auth/challenge` with `{ "address": "G..." }` returns a challenge.
-2. Sign the challenge with that account's Stellar key and send `{ "address", "signature" }` to `POST /api/auth/login`.
-3. Send the returned access token as `Authorization: Bearer <token>`.
+**With a wallet.** This is what the web app does. It follows [SEP-10](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0010.md) (Stellar Web Authentication).
+
+1. `POST /api/auth/wallet/challenge` with `{ "address": "G..." }` returns a `transaction` and its `networkPassphrase`. The transaction has sequence number 0, so no network accepts it and signing it cannot move funds.
+2. Have the wallet sign the transaction for that network.
+3. `POST /api/auth/wallet/login` with `{ "transaction": "<signed XDR>" }` returns the tokens.
+4. Send the access token as `Authorization: Bearer <token>`.
+
+A challenge works once and expires after five minutes. When sign-in is refused the status is `401` and the error code says why:
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `INVALID_CHALLENGE` | Not a sign-in request from this server | Request a new one |
+| `CHALLENGE_EXPIRED` | Older than five minutes | Request a new one |
+| `CHALLENGE_ALREADY_USED` | Someone already signed in with it | Request a new one |
+| `WRONG_NETWORK` | Signed for the other Stellar network | Switch the wallet's network |
+| `INVALID_SIGNATURE` | Not signed by the account it names | Sign with that account |
+
+The account's own (master) key must sign. Accounts that disabled it in favour of other signers cannot sign in yet.
+
+**From a script** that holds the key:
+
+1. `POST /api/auth/challenge` with `{ "address": "G..." }` returns a text challenge.
+2. Sign the text with that account's Stellar key and send `{ "address", "signature" }` to `POST /api/auth/login`.
+
 
 | Request | Who may make it |
 |---|---|
