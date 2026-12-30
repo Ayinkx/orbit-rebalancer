@@ -131,6 +131,7 @@ const PortfolioSuggestions: React.FC<PortfolioSuggestionsProps> = ({
               <button
                 type="button"
                 onClick={() => onApply(suggestion.allocations.map((allocation) => ({ ...allocation })))}
+                aria-label={`Apply ${suggestion.title}`}
                 className="inline-flex items-center rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100"
               >
                 Apply

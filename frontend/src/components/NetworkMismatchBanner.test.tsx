@@ -3,10 +3,7 @@ import { render, screen, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NetworkMismatchBanner } from './NetworkMismatchBanner'
 
-afterEach(() => {
-  cleanup()
-  vi.restoreAllMocks()
-})
+afterEach(cleanup)
 
 const mockSwitchAdapter = vi.hoisted(() => ({
   name: 'Hana',
@@ -17,6 +14,17 @@ const mockSwitchAdapter = vi.hoisted(() => ({
   disconnect: vi.fn(),
   signTransaction: vi.fn(),
   switchNetwork: vi.fn().mockResolvedValue(undefined),
+}))
+
+// The adapter is only looked up when the banner knows the wallet type.
+vi.mock('../utils/walletAdapters', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/walletAdapters')>()),
+  getAdapter: () => mockSwitchAdapter,
+}))
+
+vi.mock('../utils/networkDetection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/networkDetection')>()),
+  detectWalletNetwork: async () => 'testnet',
 }))
 
 describe('NetworkMismatchBanner', () => {
@@ -69,7 +77,10 @@ describe('NetworkMismatchBanner', () => {
 
     const [link] = screen.getAllByText('Wallet troubleshooting guide')
     expect(link).toBeInTheDocument()
-    expect(link.getAttribute('href')).toContain('WALLET_TROUBLESHOOTING.md')
+    expect(link).toHaveAttribute(
+      'href',
+      'https://github.com/Ayinkx/orbit-rebalancer/blob/main/docs/WALLET_TROUBLESHOOTING.md',
+    )
   })
 
   it('shows manual instructions for wallets without programmatic switch support', () => {
@@ -85,14 +96,6 @@ describe('NetworkMismatchBanner', () => {
   })
 
   it('shows switch network button for wallets that support programmatic switch', async () => {
-    vi.mock('../utils/walletAdapters', async () => {
-      const actual = await vi.importActual('../utils/walletAdapters')
-      return {
-        ...actual,
-        getAdapter: vi.fn(() => mockSwitchAdapter),
-      }
-    })
-
     render(
       <NetworkMismatchBanner
         configuredNetwork="testnet"
@@ -106,22 +109,6 @@ describe('NetworkMismatchBanner', () => {
 
   it('dismisses banner after a successful simulated network switch', async () => {
     const onDismiss = vi.fn()
-
-    vi.mock('../utils/walletAdapters', async () => {
-      const actual = await vi.importActual('../utils/walletAdapters')
-      return {
-        ...actual,
-        getAdapter: vi.fn(() => mockSwitchAdapter),
-      }
-    })
-
-    vi.mock('../utils/networkDetection', async () => {
-      const actual = await vi.importActual('../utils/networkDetection')
-      return {
-        ...actual,
-        detectWalletNetwork: vi.fn().mockResolvedValue('testnet'),
-      }
-    })
 
     render(
       <NetworkMismatchBanner

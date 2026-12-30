@@ -908,7 +908,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, publicKey }) => {
                                 key={tab}
                                 type="button"
                                 onClick={() => selectTab(tab, label)}
-                                aria-current={activeTab === tab ? 'page' : undefined}
+                                aria-current={activeTab === tab ? 'true' : undefined}
                                 // The header also has an "Analytics" link to the full page; qualify the
                                 // in-page section so the two controls are never announced identically.
                                 aria-label={`${label} section`}

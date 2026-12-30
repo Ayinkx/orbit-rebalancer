@@ -7,7 +7,8 @@ vi.mock('../../hooks/queries/useAssetsQuery', () => ({
 }))
 
 vi.mock('../../hooks/mutations/usePortfolioMutations', () => ({
-  useCreatePortfolioMutation: () => ({ mutateAsync: async () => ({}), isPending: false })
+  useCreatePortfolioMutation: () => ({ mutateAsync: async () => ({}), isPending: false }),
+  useImportPortfolioMutation: () => ({ mutateAsync: async () => ({}), isPending: false })
 }))
 
 import PortfolioSetup from '../PortfolioSetup'

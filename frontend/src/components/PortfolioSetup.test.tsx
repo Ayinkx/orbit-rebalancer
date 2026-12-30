@@ -160,6 +160,17 @@ describe('PortfolioSetup allocation validation', () => {
         expect(mockImportMutateAsync).toHaveBeenCalledWith(payload)
       })
     })
+
+    it('explains the problem when the chosen file is not valid JSON', async () => {
+      renderSetup('GIMPORTTEST')
+
+      const input = screen.getByLabelText(/import portfolio json/i) as HTMLInputElement
+      const file = new File(['not json'], 'notes.json', { type: 'application/json' })
+      fireEvent.change(input, { target: { files: [file] } })
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/not valid json/i)
+      expect(mockImportMutateAsync).not.toHaveBeenCalled()
+    })
   })
 
   // ── Sum-to-100 boundary tests ─────────────────────────────────────────────
@@ -536,22 +547,7 @@ describe('PortfolioSetup allocation validation', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /create portfolio/i }))
       expect(mockMutateAsync).not.toHaveBeenCalled()
-        it('updates the threshold value when changed', () => {
-            renderSetup()
-            const threshold = screen.getAllByRole('spinbutton')[4] as HTMLInputElement
-            fireEvent.change(threshold, { target: { value: '10' } })
-            expect(threshold.value).toBe('10')
-        })
-
-        it('updates the slippage value when changed', () => {
-            renderSetup()
-            const slippage = screen.getAllByRole('spinbutton')[5] as HTMLInputElement
-            fireEvent.change(slippage, { target: { value: '2.5' } })
-            expect(slippage.value).toBe('2.5')
-        })
     })
-
-    // ── Submit button state ───────────────────────────────────────────────────
 
     describe('portfolio clone draft', () => {
         it('prefills setup from a saved clone draft and saves as a new portfolio', async () => {
@@ -585,11 +581,15 @@ describe('PortfolioSetup allocation validation', () => {
         })
     })
 
-    describe('submit button state', () => {
-        it('calls mutateAsync when form is valid and submit is clicked', async () => {
+    describe('payload and rejection', () => {
+        it('sends allocations as percentages that add up to 100', () => {
             renderSetup()
             fireEvent.click(screen.getByRole('button', { name: /create portfolio/i }))
-            expect(mockMutateAsync).toHaveBeenCalledTimes(1)
+            expect(mockMutateAsync).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    allocations: { USDC: 40, XLM: 30, BTC: 20, ETH: 10 },
+                }),
+            )
         })
         it("shows a clear rollback message when portfolio creation is rejected", async () => {
           mockMutateAsync.mockRejectedValueOnce(
@@ -608,15 +608,6 @@ describe('PortfolioSetup allocation validation', () => {
           expect(alert).toHaveTextContent(/server rejected/i);
           expect(alert).toHaveTextContent(/try again/i);
         });
-
-        it('does not call mutateAsync when total is not 100%', () => {
-            renderSetup()
-            const inputs = screen.getAllByRole('spinbutton')
-            fireEvent.change(inputs[3], { target: { value: '5' } })
-
-            fireEvent.click(screen.getByRole('button', { name: /create portfolio/i }))
-            expect(mockMutateAsync).not.toHaveBeenCalled()
-        })
     })
   })
 

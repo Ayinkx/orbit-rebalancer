@@ -80,7 +80,10 @@ export function computeAllocationDiff(
     })
   }
 
-  return diffs.sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+  // Equal changes fall back to the asset name so the order never jumps around.
+  return diffs.sort(
+    (a, b) => Math.abs(b.change) - Math.abs(a.change) || a.asset.localeCompare(b.asset),
+  )
 }
 
 function formatChartDate(timestamp: string): string {

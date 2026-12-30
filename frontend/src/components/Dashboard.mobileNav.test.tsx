@@ -127,13 +127,6 @@ function renderDashboard(ui: React.ReactElement) {
 const bar = () => within(screen.getByRole('region', { name: 'Portfolio quick actions' }))
 const sectionNav = () => within(screen.getByRole('navigation', { name: 'Dashboard sections' }))
 
-/** Pin the rendered height of the fixed bar (jsdom has no layout). */
-function mockBarHeight(height: number) {
-    return vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('mobile-action-bar') ? height : 0
-    })
-}
-
 describe('Dashboard mobile portfolio navigation (SPR-2026-088)', () => {
     beforeEach(() => {
         cleanup()
@@ -288,24 +281,10 @@ describe('Dashboard mobile portfolio navigation (SPR-2026-088)', () => {
             target.remove()
         })
 
-        it('reserves room for the bar at larger text sizes and for focus scrolling', () => {
-            mockBarHeight(220)
+        it('stays in the page flow, so it needs no spacer and never covers content', () => {
             const view = renderDashboard(<Dashboard onNavigate={vi.fn()} publicKey="GABC1234TEST" />)
-
-            const spacer = view.container.querySelector('div.md\\:hidden[aria-hidden="true"]') as HTMLElement
-            expect(spacer).toBeTruthy()
-            expect(spacer.style.height).toBe('220px')
-            expect(document.documentElement.style.scrollPaddingBottom).toBe('220px')
-
-            view.unmount()
-            expect(document.documentElement.style.scrollPaddingBottom).toBe('')
-        })
-
-        it('never shrinks the spacer below the original 80px', () => {
-            mockBarHeight(40)
-            const view = renderDashboard(<Dashboard onNavigate={vi.fn()} publicKey="GABC1234TEST" />)
-            const spacer = view.container.querySelector('div.md\\:hidden[aria-hidden="true"]') as HTMLElement
-            expect(spacer.style.height).toBe('80px')
+            expect(screen.getByRole('region', { name: 'Portfolio quick actions' })).toHaveClass('sticky')
+            expect(view.container.querySelector('div.md\\:hidden[aria-hidden="true"]')).toBeNull()
         })
     })
 

@@ -443,13 +443,13 @@ describe('Mobile portfolio navigation (SPR-2026-090)', () => {
             expect(tabs.map((tab) => tab.textContent)).toEqual(['Overview', 'Analytics', 'Notifications'])
             for (const tab of tabs) {
                 expect(tab).toBeVisible()
-                expect(tab.className).toMatch(/\bmin-h-\[44px\]\b/)
+                expect(tab).toHaveClass('min-h-[44px]')
             }
 
-            expect(tabs[0]).toHaveAttribute('aria-current', 'page')
+            expect(tabs[0]).toHaveAttribute('aria-current', 'true')
             expect(tabs[1]).not.toHaveAttribute('aria-current')
             fireEvent.click(tabs[1])
-            expect(tabs[1]).toHaveAttribute('aria-current', 'page')
+            expect(tabs[1]).toHaveAttribute('aria-current', 'true')
             expect(tabs[0]).not.toHaveAttribute('aria-current')
         })
 
@@ -482,7 +482,7 @@ describe('Mobile portfolio navigation (SPR-2026-090)', () => {
             expect(buttons.length).toBeGreaterThan(0)
             for (const button of buttons) {
                 expect(button).toBeVisible()
-                expect(button.className).toMatch(/\bmin-h-\[44px\]\b/)
+                expect(button).toHaveClass('min-h-[44px]')
             }
         })
     })

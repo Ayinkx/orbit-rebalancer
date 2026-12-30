@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, within, cleanup, fireEvent } from '@testing-library/react'
 import { DriftGauge, DriftGaugeGrid, getDriftStatus, describeDriftStatus, type DriftGaugeAsset } from './DriftGauge'
 
 describe('DriftGauge', () => {
@@ -131,8 +131,9 @@ describe('DriftGaugeGrid', () => {
 
   it('renders all assets as individual gauges', () => {
     render(<DriftGaugeGrid assets={sampleAssets} />)
-    expect(screen.getByRole('list')).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem')).toHaveLength(4)
+    // The colour legend is a list too, so look only at the gauges.
+    const gauges = screen.getByRole('list', { name: /drift gauges/i })
+    expect(within(gauges).getAllByRole('listitem')).toHaveLength(sampleAssets.length)
   })
 
   it('renders nothing for empty assets', () => {
