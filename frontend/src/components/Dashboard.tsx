@@ -128,6 +128,8 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, publicKey }) => {
         !portfoliosLoading &&
         (!portfolios || portfolios.length === 0)
     )
+    // A connected wallet whose portfolio list loaded and came back empty.
+    const hasNoPortfolios = Boolean(publicKey && portfolios?.length === 0)
 
     const allocations = portfolioData?.allocations
     const allocationData = Array.isArray(allocations) ? allocations.map((alloc: any, index: number) => ({
@@ -699,10 +701,12 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, publicKey }) => {
                                     title="Use step-by-step wizard to create a portfolio">
                                     ✨ Wizard
                                 </button>
-                                <button type="button" onClick={() => onNavigate('setup')}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors">
-                                    {dashboardCopy.createPortfolio}
-                                </button>
+                                {hasNoPortfolios && activeTab === 'overview' ? null : (
+                                    <button type="button" onClick={() => onNavigate('setup')}
+                                        className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors">
+                                        {dashboardCopy.createPortfolio}
+                                    </button>
+                                )}
                                 <button onClick={disconnectWallet}
                                     className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 px-3 py-2 text-sm transition-colors">
                                     Disconnect
@@ -954,7 +958,21 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate, publicKey }) => {
                 )}
 
                 {/* Overview Tab */}
-                {activeTab === 'overview' && (
+                {activeTab === 'overview' && hasNoPortfolios && (
+                    <section aria-labelledby="dashboard-empty-title" className="bg-white dark:bg-gray-800 rounded-xl p-6 sm:p-10 shadow-sm text-center">
+                        <h2 id="dashboard-empty-title" className="text-lg font-semibold text-gray-900 dark:text-white">
+                            {dashboardCopy.noPortfoliosTitle}
+                        </h2>
+                        <p className="mt-2 mx-auto max-w-md text-sm text-gray-600 dark:text-gray-400">
+                            {dashboardCopy.noPortfoliosBody}
+                        </p>
+                        <button type="button" onClick={() => onNavigate('setup')}
+                            className="mt-6 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors">
+                            {dashboardCopy.createPortfolio}
+                        </button>
+                    </section>
+                )}
+                {activeTab === 'overview' && !hasNoPortfolios && (
                     <div className="grid lg:grid-cols-3 gap-6">
                         <div className="lg:col-span-2 space-y-6">
                             {/* Portfolio Value Chart */}
