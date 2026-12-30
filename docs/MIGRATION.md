@@ -8,7 +8,7 @@ When upgrading the Soroban contract WASM, follow this checklist to avoid storage
 
 1. **Compute current WASM hash**:
    ```bash
-   soroban contract wasm hash --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm
+   stellar contract info hash --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm
    ```
    Save this hash for rollback.
 
@@ -19,7 +19,7 @@ When upgrading the Soroban contract WASM, follow this checklist to avoid storage
 
 3. **Backup the current WASM artifact**:
    ```bash
-   cp target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm previous.wasm
+   cp target/wasm32v1-none/release/portfolio_rebalancer.wasm previous.wasm
    ```
 
 4. **Verify test snapshots pass**:
@@ -32,13 +32,13 @@ When upgrading the Soroban contract WASM, follow this checklist to avoid storage
 
 ```bash
 # 1. Install new WASM blob (returns hash)
-NEW_HASH=$(soroban contract install \
-  --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+NEW_HASH=$(stellar contract upload \
+  --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
   --source $STELLAR_SECRET_KEY \
   --network $STELLAR_NETWORK)
 
 # 2. Point contract instance to new WASM
-soroban contract invoke \
+stellar contract invoke \
   --id $CONTRACT_ID \
   --source $STELLAR_SECRET_KEY \
   --network $STELLAR_NETWORK \
@@ -53,7 +53,7 @@ soroban contract invoke \
 
 ```bash
 # Point contract back to previous WASM hash
-soroban contract invoke \
+stellar contract invoke \
   --id $CONTRACT_ID \
   --source $STELLAR_SECRET_KEY \
   --network $STELLAR_NETWORK \
@@ -141,7 +141,7 @@ Run these checks against the live contract **before** triggering `upgrade()`:
 
 1. **Verify current schema version**:
    ```bash
-   soroban contract invoke \
+   stellar contract invoke \
      --id $CONTRACT_ID \
      --network $STELLAR_NETWORK \
      -- schema_version
@@ -151,7 +151,7 @@ Run these checks against the live contract **before** triggering `upgrade()`:
 
 2. **Capture capability baseline**:
    ```bash
-   soroban contract invoke \
+   stellar contract invoke \
      --id $CONTRACT_ID \
      --network $STELLAR_NETWORK \
      -- capability_summary
@@ -167,9 +167,9 @@ Run these checks against the live contract **before** triggering `upgrade()`:
 
    Retrieve the WASM from the contract instance and compute its hash:
    ```bash
-   soroban contract wasm fetch --id $CONTRACT_ID --network $STELLAR_NETWORK \
+   stellar contract fetch --id $CONTRACT_ID --network $STELLAR_NETWORK \
      --out current_deployed.wasm
-   CURRENT_HASH=$(soroban contract wasm hash --wasm current_deployed.wasm)
+   CURRENT_HASH=$(stellar contract info hash --wasm current_deployed.wasm)
    echo "Current on-chain WASM hash: $CURRENT_HASH"
    ```
 
@@ -195,8 +195,8 @@ Run these checks against the live contract **before** triggering `upgrade()`:
 #### Step 1 — Install the new WASM blob
 
 ```bash
-NEW_HASH=$(soroban contract install \
-  --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+NEW_HASH=$(stellar contract upload \
+  --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
   --source $STELLAR_SECRET_KEY \
   --network $STELLAR_NETWORK)
 ```
@@ -206,7 +206,7 @@ NEW_HASH=$(soroban contract install \
 If `migrate_storage` is called automatically inside `upgrade()`:
 
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id $CONTRACT_ID \
   --source $STELLAR_SECRET_KEY \
   --network $STELLAR_NETWORK \
@@ -219,14 +219,14 @@ If `migrate_storage` is a separate entrypoint that must be called **before**
 
 ```bash
 # 2a. Run the storage migration against the old WASM
-soroban contract invoke \
+stellar contract invoke \
   --id $CONTRACT_ID \
   --source $STELLAR_SECRET_KEY \
   --network $STELLAR_NETWORK \
   -- migrate_storage
 
 # 2b. Activate the new WASM
-soroban contract invoke \
+stellar contract invoke \
   --id $CONTRACT_ID \
   --source $STELLAR_SECRET_KEY \
   --network $STELLAR_NETWORK \
@@ -237,7 +237,7 @@ soroban contract invoke \
 #### Step 3 — Verify schema version changed
 
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id $CONTRACT_ID \
   --network $STELLAR_NETWORK \
   -- schema_version
@@ -254,7 +254,7 @@ it was recorded as well.
 #### Step 5 — Verify capability summary
 
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id $CONTRACT_ID \
   --network $STELLAR_NETWORK \
   -- capability_summary
@@ -270,7 +270,7 @@ After the upgrade completes, verify the following:
 - [ ] **Schema version** returns `2` (see Step 3 above).
 - [ ] **Existing portfolios** deserialize correctly:
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $CONTRACT_ID \
     --network $STELLAR_NETWORK \
     -- get_portfolio \
@@ -303,7 +303,7 @@ the hook made no changes — you can roll back by pointing the contract back
 to the previous WASM hash:
 
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id $CONTRACT_ID \
   --source $STELLAR_SECRET_KEY \
   --network $STELLAR_NETWORK \

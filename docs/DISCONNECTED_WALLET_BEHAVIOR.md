@@ -51,7 +51,7 @@ The `admin_force_rebalance` function allows the contract admin or a registered o
 If you want rebalancing to be possible without your primary wallet (for example, by a multisig, a scheduled automation account, or a third-party service), you can transfer stewardship to another address:
 
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id YOUR_CONTRACT_ID \
   --source YOUR_WALLET_SECRET \
   --network testnet \
@@ -73,7 +73,7 @@ See `transfer_stewardship` in [CONTRACT_ABI.md](../contracts/CONTRACT_ABI.md#tra
 To return signing control to your primary wallet, call `transfer_stewardship` again with your own address as `new_steward`. This requires the **current steward** (the delegated address) to authorize the call.
 
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id YOUR_CONTRACT_ID \
   --source CURRENT_STEWARD_SECRET \
   --network testnet \

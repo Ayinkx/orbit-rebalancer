@@ -266,12 +266,13 @@ build_contracts() {
     print_status "Building smart contracts..."
     cd contracts
 
-    cargo build --release
-
-    if command -v soroban &> /dev/null; then
-        soroban contract build
-        print_status "Contract optimized with Soroban CLI"
+    if ! command -v stellar &> /dev/null; then
+        print_error "Stellar CLI is required to build the contract: https://developers.stellar.org/docs/tools/cli"
+        exit 1
     fi
+
+    stellar contract build
+    print_status "Contract built and optimized with Stellar CLI"
 
     cd ..
 }
@@ -285,9 +286,9 @@ deploy_contracts() {
         exit 1
     fi
 
-    if command -v soroban &> /dev/null; then
-        CONTRACT_ID=$(soroban contract deploy \
-            --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+    if command -v stellar &> /dev/null; then
+        CONTRACT_ID=$(stellar contract deploy \
+            --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
             --source "$STELLAR_SECRET_KEY" \
             --network testnet)
 
@@ -295,12 +296,12 @@ deploy_contracts() {
 
         REFLECTOR_ADDRESS="${REFLECTOR_ADDRESS:-CDSWUUXGPWDZG76ISK6SUCVPZJMD5YUV66J2FXFXFGDX25XKZJIEITAO}"
 
-        soroban contract invoke \
+        stellar contract invoke \
             --id "$CONTRACT_ID" \
             --source "$STELLAR_SECRET_KEY" \
             --network testnet \
             -- initialize \
-            --admin "$(soroban keys address deployer)" \
+            --admin "$(stellar keys address deployer)" \
             --reflector_address "$REFLECTOR_ADDRESS"
 
         print_status "Contract initialized"
@@ -308,7 +309,7 @@ deploy_contracts() {
         echo "VITE_CONTRACT_ADDRESS=$CONTRACT_ID" >> ../frontend/.env
         echo "CONTRACT_ADDRESS=$CONTRACT_ID" >> ../backend/.env
     else
-        print_warning "Soroban CLI not found. Please deploy manually."
+        print_warning "Stellar CLI not found. Please deploy manually."
     fi
 
     cd ..

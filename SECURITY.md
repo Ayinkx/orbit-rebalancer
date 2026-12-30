@@ -1,6 +1,6 @@
 # Security Policy
 
-Last verified: 2026-09-29 against commit `717ea953f3a338c35bfdbc73e06eddb95f216273` on `main`.
+Last verified: 2026-12-30.
 
 ## Supported Versions
 
@@ -16,7 +16,7 @@ Use the **Report a vulnerability** button on the Security tab, which opens a pri
 
 https://github.com/Ayinkx/orbit-rebalancer/security/advisories/new
 
-A public security mailbox is not configured. `docs/TRIAGE.md` and `.github/ISSUE_TEMPLATE/security.md` both treat GitHub Security Advisories as the disclosure channel. Low-risk hardening suggestions that are not vulnerabilities may use the public security issue template.
+A public security mailbox is not configured. `docs/TRIAGE.md` and `.github/ISSUE_TEMPLATE/security.yml` both treat GitHub Security Advisories as the disclosure channel. Low-risk hardening suggestions that are not vulnerabilities may use the public security issue template.
 
 ### What Information Helps
 

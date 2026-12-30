@@ -15,6 +15,7 @@ import {
 } from '../db/apiKeyDb.js'
 import { ok, fail } from '../utils/apiResponse.js'
 import { getErrorMessage } from '../utils/helpers.js'
+import { routeParam } from '../utils/routeParams.js'
 
 const router = Router()
 
@@ -92,7 +93,7 @@ router.get('/', requireJwt, async (req: Request, res: Response) => {
 router.delete('/:id', requireJwt, async (req: Request, res: Response) => {
     try {
         const userAddress = req.user!.address
-        const { id } = req.params
+        const id = routeParam(req, 'id')
 
         if (!id || typeof id !== 'string') {
             return fail(res, 400, 'VALIDATION_ERROR', 'Key id is required')
@@ -118,7 +119,7 @@ router.delete('/:id', requireJwt, async (req: Request, res: Response) => {
 router.post('/:id/rotate', requireJwt, validateRequest(rotateApiKeySchema), async (req: Request, res: Response) => {
     try {
         const userAddress    = req.user!.address
-        const { id }         = req.params
+        const id         = routeParam(req, 'id')
         const gracePeriodMs: number = req.body?.gracePeriodMs ?? 5 * 60 * 1000
 
         if (!id || typeof id !== 'string') {

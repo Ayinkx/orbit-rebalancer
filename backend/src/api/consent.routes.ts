@@ -15,6 +15,7 @@ import { validateRequest, validateQuery } from '../middleware/validate.js'
 import { idempotencyMiddleware } from '../middleware/idempotency.js'
 import { requireJwtWhenEnabled } from '../middleware/requireJwt.js'
 import { isRequestAdmin, authenticateUserOrAdmin } from '../middleware/auth.js'
+import { routeParam } from '../utils/routeParams.js'
 
 export const consentRouter = Router()
 
@@ -166,8 +167,8 @@ function exportConsentAuditTrail(req: Request, res: Response) {
             documentVersion: e.documentVersion,
             version: e.documentVersion,
             categories: e.categories ?? [],
-            category: e.category ?? e.categories ?? [],
-            categoryDetails: e.categoryDetails ?? {
+            category: e.categories ?? [],
+            categoryDetails: {
                 terms: (e.categories ?? []).includes('terms'),
                 privacy: (e.categories ?? []).includes('privacy'),
                 cookies: (e.categories ?? []).includes('cookies'),
@@ -242,7 +243,7 @@ consentRouter.post('/consent/audit/purge', requireJwtWhenEnabled, (req: Request,
 /** GDPR: Delete all data for a user (portfolios, history, consent). Requires JWT when enabled. */
 consentRouter.delete('/user/:address/data', requireJwtWhenEnabled, async (req: Request, res: Response) => {
     try {
-        const address = req.params.address
+        const address = routeParam(req, 'address')
         const userId = req.user?.address ?? address
         if (userId !== address) return fail(res, 403, 'FORBIDDEN', 'You can only delete your own data')
         if (!address) return fail(res, 400, 'VALIDATION_ERROR', 'address is required')

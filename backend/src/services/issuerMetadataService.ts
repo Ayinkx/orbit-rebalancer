@@ -30,12 +30,19 @@ export interface IssuerMetadataResult {
 }
 
 function toMetadata(toml: Awaited<ReturnType<typeof StellarToml.Resolver.resolve>>): IssuerMetadata {
+  // SEP-1 puts the organisation fields in the [DOCUMENTATION] table. Some issuers
+  // publish them at the top level, so that is used as a fallback.
+  const documentation = (toml?.DOCUMENTATION ?? {}) as Record<string, unknown>;
+  const text = (key: string): string | undefined => {
+    const value = documentation[key] ?? toml?.[key];
+    return typeof value === 'string' ? value : undefined;
+  };
   return {
-    org_name: toml?.ORG_NAME,
-    org_url: toml?.ORG_URL,
-    org_logo: toml?.ORG_LOGO,
-    org_description: toml?.ORG_DESCRIPTION,
-    version: toml?.VERSION,
+    org_name: text('ORG_NAME'),
+    org_url: text('ORG_URL'),
+    org_logo: text('ORG_LOGO'),
+    org_description: text('ORG_DESCRIPTION'),
+    version: text('VERSION'),
   };
 }
 

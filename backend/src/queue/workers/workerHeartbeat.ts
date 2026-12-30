@@ -1,3 +1,4 @@
+import type { RedisOptions } from 'ioredis';
 import { getConnectionOptions } from '../connection.js';
 import { logger } from '../../utils/logger.js';
 import type { WorkerRuntimeStatus } from './workerRuntime.js';
@@ -194,7 +195,7 @@ async function getRedisClient() {
   }
 
   const redis = await import('ioredis');
-  return new redis.Redis(connectionOptions);
+  return new redis.Redis(connectionOptions as RedisOptions);
 }
 
 /**

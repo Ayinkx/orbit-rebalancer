@@ -73,6 +73,16 @@ function demoPortfolioPayload(seed: string) {
     }
 }
 
+/** Creates a portfolio as its owner, since the server only accepts the caller's own address. */
+async function createPortfolio(path: string, payload: ReturnType<typeof demoPortfolioPayload>) {
+    const { generateAccessToken } = await import('../services/authService.js')
+    return request(app)
+        .post(path)
+        .set('Authorization', `Bearer ${generateAccessToken(payload.userAddress)}`)
+        .send(payload)
+        .expect(201)
+}
+
 function expectNoDeprecationHeaders(res: SupertestResponse) {
     expect(res.headers.deprecation).toBeUndefined()
     expect(res.headers.sunset).toBeUndefined()
@@ -151,8 +161,8 @@ describe('API path compatibility matrix', () => {
 
     it('POST /portfolio: canonical and legacy return the same envelope and semantics for the same payload shape', async () => {
         const payload = demoPortfolioPayload('create-parity-aaa')
-        const v1 = await request(app).post('/api/v1/portfolio').send(payload).expect(201)
-        const legacy = await request(app).post('/api/portfolio').send(demoPortfolioPayload('create-parity-bbb')).expect(201)
+        const v1 = await createPortfolio('/api/v1/portfolio', payload)
+        const legacy = await createPortfolio('/api/portfolio', demoPortfolioPayload('create-parity-bbb'))
 
         expectNoDeprecationHeaders(v1)
         expectLegacyDeprecationHeaders(legacy)
@@ -171,7 +181,7 @@ describe('API path compatibility matrix', () => {
         'GET /portfolio/:id: same portfolio body from /api/v1 and legacy /api',
         async () => {
             const payload = demoPortfolioPayload('detail-parity-ccc')
-            const created = await request(app).post('/api/v1/portfolio').send(payload).expect(201)
+            const created = await createPortfolio('/api/v1/portfolio', payload)
             const portfolioId = created.body.data.portfolioId as string
 
             const v1 = await request(app).get(`/api/v1/portfolio/${portfolioId}`).expect(200)

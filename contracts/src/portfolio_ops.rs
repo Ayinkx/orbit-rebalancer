@@ -10,6 +10,10 @@ pub fn split_portfolio(env: &Env, source_id: u64, pct_to_new: u32) -> Result<u64
     }
     let mut source = PortfolioRebalancer::load_portfolio(env, source_id)?;
     source.user.require_auth();
+    let user_count = portfolio_count(env, &source.user);
+    if user_count >= PortfolioRebalancer::max_portfolios_per_user(env.clone()) {
+        return Err(Error::TooManyPortfolios);
+    }
     let new_id = env
         .storage()
         .persistent()
@@ -58,6 +62,9 @@ pub fn split_portfolio(env: &Env, source_id: u64, pct_to_new: u32) -> Result<u64
     env.storage()
         .persistent()
         .set(&DataKey::NextPortfolioId, &(new_id + 1));
+    env.storage()
+        .persistent()
+        .set(&DataKey::UserPortfolioCount(source.user.clone()), &(user_count + 1));
     emit_split(env, source_id, new_id, pct_to_new);
     Ok(new_id)
 }
@@ -119,8 +126,30 @@ pub fn merge_portfolios(env: &Env, source_id: u64, target_id: u64) -> Result<(),
     env.storage()
         .persistent()
         .remove(&DataKey::Steward(source_id));
+    env.storage()
+        .persistent()
+        .remove(&DataKey::RebalanceHistory(source_id));
+    crate::stop_loss::clear_stop_losses(env, source_id, &source);
+    decrement_portfolio_count(env, &source.user);
     emit_merge(env, source_id, target_id);
     Ok(())
+}
+
+fn portfolio_count(env: &Env, user: &Address) -> u32 {
+    env.storage()
+        .persistent()
+        .get(&DataKey::UserPortfolioCount(user.clone()))
+        .unwrap_or(0)
+}
+
+/// Frees one of the user's portfolio slots after a portfolio is removed.
+pub fn decrement_portfolio_count(env: &Env, user: &Address) {
+    let count = portfolio_count(env, user);
+    if count > 0 {
+        env.storage()
+            .persistent()
+            .set(&DataKey::UserPortfolioCount(user.clone()), &(count - 1));
+    }
 }
 
 fn weighted_allocations(

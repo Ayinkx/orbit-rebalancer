@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createHash } from 'node:crypto'
 import { contractEventIndexerService } from '../services/contractEventIndexer.js'
 import { databaseService } from '../services/databaseService.js'
-import { SorobanRpc } from '@stellar/stellar-sdk'
+import type { rpc } from '@stellar/stellar-sdk'
 import { BACKEND_CONTRACT_EVENT_SCHEMA_VERSION } from '../config/contractEventSchema.js'
 
 // Mock dependencies
@@ -74,8 +74,8 @@ describe('contractEventIndexer', () => {
             ledgerClosedAt: '2023-01-01T00:00:00Z',
             txHash: '0x123',
             ledger: 1000,
-            pagingToken: 'token-1'
-        } as unknown as SorobanRpc.Api.EventResponse
+            id: 'token-1'
+        } as unknown as rpc.Api.EventResponse
 
         rpcServerMock.getEvents.mockResolvedValueOnce({
             events: [mockEvent],
@@ -118,8 +118,8 @@ describe('contractEventIndexer', () => {
             ledgerClosedAt: '2023-01-01T00:00:00Z',
             txHash: '0x123',
             ledger: 1000,
-            pagingToken: 'token-1'
-        } as unknown as SorobanRpc.Api.EventResponse
+            id: 'token-1'
+        } as unknown as rpc.Api.EventResponse
 
         // Replayed event - exactly the same
         const mockEvent2 = { ...mockEvent1 }
@@ -157,8 +157,8 @@ describe('contractEventIndexer', () => {
             ledgerClosedAt: '2023-01-01T00:00:00Z',
             txHash: '0x123',
             ledger: 1000,
-            pagingToken: 'token-1'
-        } as unknown as SorobanRpc.Api.EventResponse
+            id: 'token-1'
+        } as unknown as rpc.Api.EventResponse
 
         const malformedEvent = {
             contractId: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEWCEUNYQZ2QZ2QZ2QZ2QZ2QZ2QZ2Q',
@@ -167,8 +167,8 @@ describe('contractEventIndexer', () => {
             ledgerClosedAt: '2023-01-01T00:00:00Z',
             txHash: '0x124',
             ledger: 1000,
-            pagingToken: 'token-2'
-        } as unknown as SorobanRpc.Api.EventResponse
+            id: 'token-2'
+        } as unknown as rpc.Api.EventResponse
 
         rpcServerMock.getEvents.mockResolvedValueOnce({
             events: [validEvent, malformedEvent],
@@ -205,8 +205,8 @@ describe('contractEventIndexer', () => {
             ledgerClosedAt: '2023-01-01T00:00:00Z',
             txHash: '0x123',
             ledger: 1000,
-            pagingToken: 'token-1'
-        } as unknown as SorobanRpc.Api.EventResponse
+            id: 'token-1'
+        } as unknown as rpc.Api.EventResponse
 
         const mockEvent2 = {
             contractId: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEWCEUNYQZ2QZ2QZ2QZ2QZ2QZ2QZ2Q',
@@ -215,8 +215,8 @@ describe('contractEventIndexer', () => {
             ledgerClosedAt: '2023-01-01T00:00:00Z',
             txHash: '0x124',
             ledger: 1001,
-            pagingToken: 'token-2'
-        } as unknown as SorobanRpc.Api.EventResponse
+            id: 'token-2'
+        } as unknown as rpc.Api.EventResponse
 
         rpcServerMock.getEvents.mockResolvedValue({
             events: [mockEvent1, mockEvent2],
@@ -281,8 +281,8 @@ describe('contractEventIndexer', () => {
             ledgerClosedAt: '2023-01-01T00:00:00Z',
             txHash: '0x123',
             ledger: 1000,
-            pagingToken: 'token-1'
-        } as unknown as SorobanRpc.Api.EventResponse
+            id: 'token-1'
+        } as unknown as rpc.Api.EventResponse
 
         // Each replay reaches an empty terminal page; endlessly returning the
         // same page is now an explicit cursor-stall failure (#2101).
@@ -323,8 +323,8 @@ describe('contractEventIndexer', () => {
             ledgerClosedAt: '2023-01-01T00:00:00Z',
             txHash: '0x123',
             ledger: 1000,
-            pagingToken: 'token-1'
-        } as unknown as SorobanRpc.Api.EventResponse
+            id: 'token-1'
+        } as unknown as rpc.Api.EventResponse
 
         rpcServerMock.getEvents
             .mockResolvedValueOnce({ events: [mockEvent], latestLedger: 1000 })
@@ -376,8 +376,8 @@ describe('contractEventIndexer', () => {
                     ledgerClosedAt: '2023-01-01T00:00:00Z',
                     txHash: `gap-tx-${ledger}`,
                     ledger,
-                    pagingToken: `gap-tok-${ledger}`
-                } as unknown as SorobanRpc.Api.EventResponse)
+                    id: `gap-tok-${ledger}`
+                } as unknown as rpc.Api.EventResponse)
             }
             return { events, latestLedger: 1000 }
         })

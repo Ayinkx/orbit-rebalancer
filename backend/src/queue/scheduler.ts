@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { Queue } from 'bullmq'
 import { getPortfolioCheckQueue, getAutoRebalanceCheckQueue, getAnalyticsSnapshotQueue, getAnalyticsCompactionQueue, getIdempotencyCleanupQueue, getQueueByName, getPriceHistorySnapshotQueue, getPriceHistoryPruneQueue, getScheduledExportQueue } from './queues.js'
 import { logger } from '../utils/logger.js'
 import { setPortfolioCheckSchedulerRegistered } from './workers/portfolioCheckWorker.js'
@@ -86,6 +87,10 @@ function generateSchedulerCorrelationId(prefix: string): string {
     return `${prefix}-${randomUUID().slice(0, 8)}`
 }
 
+/**
+ * Counts the runs missed since a job was due, leaving out the most recent one:
+ * the startup job registered below already covers it.
+ */
 function calculateMissedExecutions(cronPattern: string, since: Date, now: Date): number {
     const intervalMs: Record<string, number> = {
         '*/5 * * * *': 5 * 60 * 1000,
@@ -103,7 +108,42 @@ function calculateMissedExecutions(cronPattern: string, since: Date, now: Date):
     return Math.floor(elapsedMs / interval)
 }
 
-async function recoverMissedJobs(): Promise<void> {
+/**
+ * Registers a recurring job. BullMQ 6 replaced repeatable jobs with job
+ * schedulers; upserting by id is idempotent, so restarts never create a second
+ * schedule for the same work.
+ */
+async function registerRecurringJob(
+    queue: Queue<any, any>,
+    schedulerId: string,
+    pattern: string,
+    name: string,
+    data: Record<string, unknown>,
+): Promise<void> {
+    await queue.upsertJobScheduler(schedulerId, { pattern }, { name, data })
+}
+
+/**
+ * Reads when each recoverable job was next due. This has to happen before the
+ * schedules are registered again, because registering moves the due time into
+ * the future and would hide anything missed while the service was down.
+ */
+async function readDueTimes(): Promise<Map<string, number>> {
+    const dueTimes = new Map<string, number>()
+    for (const config of RECOVERY_CONFIGS) {
+        try {
+            const scheduler = await getQueueByName(config.queueName)?.getJobScheduler(config.jobId)
+            if (scheduler?.next) dueTimes.set(config.jobId, scheduler.next)
+        } catch (error) {
+            logger.warn(`[RECOVERY] Could not read the schedule for ${config.jobId}`, {
+                error: error instanceof Error ? error.message : String(error),
+            })
+        }
+    }
+    return dueTimes
+}
+
+async function recoverMissedJobs(dueTimes: Map<string, number>): Promise<void> {
     const now = new Date()
     const recoveryResults: Array<{
         queueName: string;
@@ -121,16 +161,13 @@ async function recoverMissedJobs(): Promise<void> {
                 continue
             }
 
-            const repeatableJobs = await queue.getRepeatableJobs()
-            const job = repeatableJobs.find(j => j.id === config.jobId)
-
-            if (!job) {
-                logger.info(`[RECOVERY] No repeatable job found for ${config.jobId}, skipping recovery`)
+            const dueAt = dueTimes.get(config.jobId)
+            if (dueAt === undefined) {
+                logger.info(`[RECOVERY] No earlier schedule found for ${config.jobId}, skipping recovery`)
                 continue
             }
 
-            const lastExecution = job.next ? new Date(job.next) : now
-            const missedCount = calculateMissedExecutions(config.cronPattern, lastExecution, now)
+            const missedCount = calculateMissedExecutions(config.cronPattern, new Date(dueAt), now)
 
             if (missedCount <= 0) {
                 recoveryResults.push({ queueName: config.queueName, jobId: config.jobId, missedCount: 0, action: 'none' })
@@ -178,8 +215,8 @@ async function recoverMissedJobs(): Promise<void> {
 }
 
 /**
- * Registers repeatable (recurring) BullMQ jobs.
- * Safe to call multiple times – BullMQ deduplicates by jobId.
+ * Registers the recurring BullMQ jobs.
+ * Safe to call multiple times – BullMQ keeps one schedule per scheduler id.
  */
 export async function startQueueScheduler(): Promise<void> {
     const portfolioCheckQueue = getPortfolioCheckQueue()
@@ -193,11 +230,9 @@ export async function startQueueScheduler(): Promise<void> {
         return
     }
 
-    await portfolioCheckQueue.add(
-        'scheduled-portfolio-check',
-        { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('scheduled') },
-        { repeat: { pattern: PORTFOLIO_CHECK_CRON }, jobId: 'repeatable-portfolio-check' }
-    )
+    const dueTimes = await readDueTimes()
+
+    await registerRecurringJob(portfolioCheckQueue, 'repeatable-portfolio-check', PORTFOLIO_CHECK_CRON, 'scheduled-portfolio-check', { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('scheduled') })
 
     await portfolioCheckQueue.add(
         'startup-portfolio-check',
@@ -205,11 +240,7 @@ export async function startQueueScheduler(): Promise<void> {
         { priority: 1 }
     )
 
-    await analyticsSnapshotQueue.add(
-        'scheduled-analytics-snapshot',
-        { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('scheduled') },
-        { repeat: { pattern: ANALYTICS_SNAPSHOT_CRON }, jobId: 'repeatable-analytics-snapshot' }
-    )
+    await registerRecurringJob(analyticsSnapshotQueue, 'repeatable-analytics-snapshot', ANALYTICS_SNAPSHOT_CRON, 'scheduled-analytics-snapshot', { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('scheduled') })
 
     await analyticsSnapshotQueue.add(
         'startup-analytics-snapshot',
@@ -217,17 +248,9 @@ export async function startQueueScheduler(): Promise<void> {
         { priority: 1 }
     )
 
-    await analyticsCompactionQueue.add(
-        'scheduled-analytics-compaction',
-        { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('scheduled') },
-        { repeat: { pattern: ANALYTICS_COMPACTION_CRON }, jobId: 'repeatable-analytics-compaction' }
-    )
+    await registerRecurringJob(analyticsCompactionQueue, 'repeatable-analytics-compaction', ANALYTICS_COMPACTION_CRON, 'scheduled-analytics-compaction', { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('scheduled') })
 
-    await idempotencyCleanupQueue.add(
-        'scheduled-idempotency-cleanup',
-        { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('scheduled') },
-        { repeat: { pattern: IDEMPOTENCY_CLEANUP_CRON }, jobId: 'repeatable-idempotency-cleanup' }
-    )
+    await registerRecurringJob(idempotencyCleanupQueue, 'repeatable-idempotency-cleanup', IDEMPOTENCY_CLEANUP_CRON, 'scheduled-idempotency-cleanup', { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('scheduled') })
 
     await idempotencyCleanupQueue.add(
         'startup-idempotency-cleanup',
@@ -235,11 +258,7 @@ export async function startQueueScheduler(): Promise<void> {
         { priority: 1 }
     )
 
-    await autoRebalanceCheckQueue.add(
-        'scheduled-auto-rebalance',
-        { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('scheduled') },
-        { repeat: { pattern: AUTO_REBALANCE_CRON }, jobId: 'repeatable-auto-rebalance' }
-    )
+    await registerRecurringJob(autoRebalanceCheckQueue, 'repeatable-auto-rebalance', AUTO_REBALANCE_CRON, 'scheduled-auto-rebalance', { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('scheduled') })
 
     await autoRebalanceCheckQueue.add(
         'startup-auto-rebalance',
@@ -256,45 +275,29 @@ export async function startQueueScheduler(): Promise<void> {
     // ── Price history snapshot (every 5 min) ────────────────────────────────
     const priceHistorySnapshotQueue = getPriceHistorySnapshotQueue()
     if (priceHistorySnapshotQueue) {
-        await priceHistorySnapshotQueue.add(
-            'scheduled-price-history-snapshot',
-            { triggeredBy: 'scheduler' },
-            { repeat: { pattern: PRICE_HISTORY_SNAPSHOT_CRON }, jobId: 'repeatable-price-history-snapshot' }
-        )
+        await registerRecurringJob(priceHistorySnapshotQueue, 'repeatable-price-history-snapshot', PRICE_HISTORY_SNAPSHOT_CRON, 'scheduled-price-history-snapshot', { triggeredBy: 'scheduler' })
     }
 
     // ── Price history prune (daily at 02:00) ────────────────────────────────
     const priceHistoryPruneQueue = getPriceHistoryPruneQueue()
     if (priceHistoryPruneQueue) {
-        await priceHistoryPruneQueue.add(
-            'scheduled-price-history-prune',
-            { triggeredBy: 'scheduler' },
-            { repeat: { pattern: PRICE_HISTORY_PRUNE_CRON }, jobId: 'repeatable-price-history-prune' }
-        )
+        await registerRecurringJob(priceHistoryPruneQueue, 'repeatable-price-history-prune', PRICE_HISTORY_PRUNE_CRON, 'scheduled-price-history-prune', { triggeredBy: 'scheduler' })
     }
 
     const userAlertsQueue = getQueueByName('user-alerts');
     if (userAlertsQueue) {
-        await userAlertsQueue.add(
-            'scheduled-user-alerts-check',
-            { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('alerts') },
-            { repeat: { pattern: USER_ALERTS_CRON }, jobId: 'repeatable-user-alerts-check' }
-        );
+        await registerRecurringJob(userAlertsQueue, 'repeatable-user-alerts-check', USER_ALERTS_CRON, 'scheduled-user-alerts-check', { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('alerts') });
         setUserAlertsSchedulerRegistered(true);
     }
 
     // ── Weekly emailed portfolio exports (Mondays 06:00 UTC) ────────────────
     const scheduledExportQueue = getScheduledExportQueue()
     if (scheduledExportQueue) {
-        await scheduledExportQueue.add(
-            'scheduled-portfolio-export',
-            { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('export') },
-            { repeat: { pattern: SCHEDULED_EXPORT_CRON }, jobId: 'repeatable-scheduled-export' }
-        )
+        await registerRecurringJob(scheduledExportQueue, 'repeatable-scheduled-export', SCHEDULED_EXPORT_CRON, 'scheduled-portfolio-export', { triggeredBy: 'scheduler', correlationId: generateSchedulerCorrelationId('export') })
         setScheduledExportSchedulerRegistered(true)
     }
 
-    logger.info('[SCHEDULER] Repeatable jobs registered', {
+    logger.info('[SCHEDULER] Recurring jobs registered', {
         portfolioCheck: PORTFOLIO_CHECK_CRON,
         autoRebalance: AUTO_REBALANCE_CRON,
         analyticsSnapshot: ANALYTICS_SNAPSHOT_CRON,
@@ -307,7 +310,7 @@ export async function startQueueScheduler(): Promise<void> {
     })
 
     try {
-        await recoverMissedJobs()
+        await recoverMissedJobs(dueTimes)
     } catch (error) {
         logger.error('[SCHEDULER] Job recovery failed', {
             error: error instanceof Error ? error.message : String(error),
@@ -375,29 +378,23 @@ export async function startQueueScheduler(): Promise<void> {
 }
 
 /**
- * Removes repeatable jobs (called during graceful shutdown or tests).
+ * Removes the recurring jobs (called during graceful shutdown or tests).
  */
 export async function stopQueueScheduler(): Promise<void> {
-    const portfolioCheckQueue = getPortfolioCheckQueue()
-    const autoRebalanceCheckQueue = getAutoRebalanceCheckQueue()
-    const analyticsSnapshotQueue = getAnalyticsSnapshotQueue()
-    const analyticsCompactionQueue = getAnalyticsCompactionQueue()
-    const idempotencyCleanupQueue = getIdempotencyCleanupQueue()
-    const userAlertsQueue = getQueueByName('user-alerts')
-
     for (const queue of [
-        portfolioCheckQueue,
-        autoRebalanceCheckQueue,
-        analyticsSnapshotQueue,
-        analyticsCompactionQueue,
-        idempotencyCleanupQueue,
-        userAlertsQueue,
-    ]) {
-        if (queue) {
-            const repeatableJobs = await queue.getRepeatableJobs()
-            for (const job of repeatableJobs) {
-                await queue.removeRepeatableByKey(job.key)
-            }
+        getPortfolioCheckQueue(),
+        getAutoRebalanceCheckQueue(),
+        getAnalyticsSnapshotQueue(),
+        getAnalyticsCompactionQueue(),
+        getIdempotencyCleanupQueue(),
+        getPriceHistorySnapshotQueue(),
+        getPriceHistoryPruneQueue(),
+        getScheduledExportQueue(),
+        getQueueByName('user-alerts'),
+    ] as Array<Queue<any, any> | null>) {
+        if (!queue) continue
+        for (const scheduler of await queue.getJobSchedulers()) {
+            await queue.removeJobScheduler(scheduler.key)
         }
     }
 
@@ -407,6 +404,7 @@ export async function stopQueueScheduler(): Promise<void> {
     setAnalyticsCompactionSchedulerRegistered(false)
     setIdempotencyCleanupSchedulerRegistered(false)
     setUserAlertsSchedulerRegistered(false)
+    setScheduledExportSchedulerRegistered(false)
 
-    logger.info('[SCHEDULER] Repeatable jobs removed')
+    logger.info('[SCHEDULER] Recurring jobs removed')
 }

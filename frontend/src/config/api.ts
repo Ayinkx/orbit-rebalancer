@@ -11,6 +11,7 @@ import {
     logApiResponse,
 } from '../utils/debug'
 import { getApiResourceRoot } from './apiVersion'
+import { getApiBaseUrl } from './apiBaseUrl'
 
 /** Resolved once at load; see `getApiResourceRoot` and `frontend/src/config/apiVersion.ts`. */
 export const API_RESOURCE_ROOT = getApiResourceRoot()
@@ -49,32 +50,6 @@ function getErrorCode(body: unknown): string | undefined {
     return typeof error?.code === 'string' ? error.code : undefined
 }
 
-const getBaseUrl = (): string => {
-    // In Vite, environment variables need VITE_ prefix to be available in browser
-    const viteEnv = (import.meta as any).env
-    if (viteEnv?.VITE_API_URL) {
-        return viteEnv.VITE_API_URL
-    }
-
-    if (typeof window !== 'undefined') {
-        const hostname = window.location.hostname
-        const isDev = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.startsWith('192.168.')
-
-        if (isDev) {
-            return 'http://localhost:3001'
-        }
-
-        // Production fallback
-        return 'https://stellar-portfolio-rebalancer.onrender.com'
-    }
-
-    // Server-side fallback
-    const isProd = viteEnv?.PROD
-    return isProd
-        ? 'https://stellar-portfolio-rebalancer.onrender.com'
-        : 'http://localhost:3001'
-}
-
 /**
  * Determines if browser-side price fetching should be used.
  * 
@@ -106,8 +81,8 @@ function shouldUseBrowserPrices(): boolean {
 }
 
 export const API_CONFIG = {
-    BASE_URL: getBaseUrl(),
-    WEBSOCKET_URL: getBaseUrl().replace(/^http/, 'ws'),
+    BASE_URL: getApiBaseUrl(),
+    WEBSOCKET_URL: getApiBaseUrl().replace(/^http/, 'ws'),
 
     /**
      * Environment-aware price fallback strategy.

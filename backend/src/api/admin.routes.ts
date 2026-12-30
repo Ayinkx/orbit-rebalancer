@@ -28,6 +28,7 @@ import {
   getAnomalySummary,
   AnomalyThresholds
 } from '../monitoring/anomalyTracker.js'
+import { routeParam } from '../utils/routeParams.js'
 
 export const adminRouter = Router()
 
@@ -251,7 +252,7 @@ adminRouter.get('/audit-log', requireAdmin, async (req: Request, res: Response) 
 
 adminRouter.get('/issuer-metadata/:issuer', requireAdmin, async (req: Request, res: Response) => {
   try {
-    const issuer = req.params.issuer
+    const issuer = routeParam(req, 'issuer')
     if (!issuer) {
       return fail(res, 400, 'VALIDATION_ERROR', 'issuer account is required')
     }
@@ -268,14 +269,14 @@ adminRouter.get('/issuer-metadata/:issuer', requireAdmin, async (req: Request, r
       data: result.data
     })
   } catch (error) {
-    logger.error('[ADMIN] Failed to read issuer metadata', { error: getErrorMessage(error), issuer: req.params.issuer })
+    logger.error('[ADMIN] Failed to read issuer metadata', { error: getErrorMessage(error), issuer: routeParam(req, 'issuer') })
     return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
   }
 })
 
 adminRouter.post('/issuer-metadata/:issuer/refresh', requireAdmin, async (req: Request, res: Response) => {
   try {
-    const issuer = req.params.issuer
+    const issuer = routeParam(req, 'issuer')
     if (!issuer) {
       return fail(res, 400, 'VALIDATION_ERROR', 'issuer account is required')
     }
@@ -298,7 +299,7 @@ adminRouter.post('/issuer-metadata/:issuer/refresh', requireAdmin, async (req: R
       data: result.data
     })
   } catch (error) {
-    logger.warn('[ADMIN] Issuer metadata refresh failed', { error: getErrorMessage(error), issuer: req.params.issuer })
+    logger.warn('[ADMIN] Issuer metadata refresh failed', { error: getErrorMessage(error), issuer: routeParam(req, 'issuer') })
     return fail(res, 502, 'UPSTREAM_ERROR', `Failed to refresh issuer metadata: ${getErrorMessage(error)}`)
   }
 })

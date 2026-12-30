@@ -94,7 +94,7 @@ Los nuevos contribuidores deben leer el glosario antes de profundizar en la conf
 | Datos de precios | Reflector + CoinGecko API. Consulte [cotizaciones del oráculo del backend](../backend/docs/oracle-quotes.md) para diagnósticos de precisión y respaldo. |
 
 * Rust + Cargo
-* Soroban CLI
+* Stellar CLI
 * Billetera Stellar (se recomienda Freighter o Rabet)
 
 ---
@@ -210,16 +210,16 @@ npm run dev
 cd contracts
 
 # Build contract
-soroban contract build
+stellar contract build
 
 # Deploy to testnet
-soroban contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
   --source deployer \
   --network testnet
 
 # Initialize contract
-soroban contract invoke \
+stellar contract invoke \
   --id YOUR_CONTRACT_ID \
   --source deployer \
   --network testnet \

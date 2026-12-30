@@ -77,8 +77,8 @@ export class ReflectorService {
 
     // Cache metrics tracking
     private cacheStats: Map<string, { hits: number; misses: number; lastAgeMs: number }> = new Map()
-    private cacheMetricsReportInterval: NodeJS.Timer | null = null
-    private redisCache: Awaited<ReturnType<typeof import('ioredis').default>> | null = null
+    private cacheMetricsReportInterval: NodeJS.Timeout | null = null
+    private redisCache: import('ioredis').Redis | null = null
     private redisAvailable: boolean = false
     private readonly ORACLE_CACHE_KEY = 'oracle:prices'
     private readonly coinGeckoFallbackCache: CoinGeckoFallbackCache<PriceData>
@@ -160,8 +160,8 @@ export class ReflectorService {
     private async getRedisCache() {
         if (this.redisCache) return this.redisCache
         try {
-            const { default: IORedis } = await import('ioredis')
-            this.redisCache = new IORedis(REDIS_URL, {
+            const { Redis } = await import('ioredis')
+            this.redisCache = new Redis(REDIS_URL, {
                 lazyConnect: true,
                 connectTimeout: 2000,
                 commandTimeout: 2000,

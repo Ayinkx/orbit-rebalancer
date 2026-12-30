@@ -6,17 +6,19 @@ import { logger } from '../utils/logger.js'
 import { getErrorObject, getErrorMessage } from '../utils/helpers.js'
 import { ok, fail } from '../utils/apiResponse.js'
 import { requireJwt } from '../middleware/requireJwt.js'
+import { requireSelf } from '../middleware/requireOwner.js'
 import { portfolioStorage } from '../services/portfolioStorage.js'
 import { notificationService } from '../services/notificationService.js'
 import {
     portfolioNotificationOverrideSchema,
     type PortfolioNotificationOverrideInput,
 } from '../services/notificationPreferences.js'
+import { routeParam } from '../utils/routeParams.js'
 
 export const preferencesRouter = Router()
 
 // GET /preferences?userAddress=ADDR
-preferencesRouter.get('/preferences', validateQuery(userPreferencesQuerySchema), async (req: Request, res: Response) => {
+preferencesRouter.get('/preferences', validateQuery(userPreferencesQuerySchema), requireSelf((req) => req.query.userAddress, 'You can only view your own preferences'), async (req: Request, res: Response) => {
     try {
         const userAddress = req.query.userAddress as string
         const preferences = databaseService.getUserPreferences(userAddress)
@@ -28,7 +30,7 @@ preferencesRouter.get('/preferences', validateQuery(userPreferencesQuerySchema),
 })
 
 // PUT /preferences?userAddress=ADDR
-preferencesRouter.put('/preferences', validateQuery(userPreferencesQuerySchema), validateRequest(userPreferencesSchema), async (req: Request, res: Response) => {
+preferencesRouter.put('/preferences', validateQuery(userPreferencesQuerySchema), requireSelf((req) => req.query.userAddress, 'You can only change your own preferences'), validateRequest(userPreferencesSchema), async (req: Request, res: Response) => {
     try {
         const userAddress = req.query.userAddress as string
         const updates = req.body
@@ -56,7 +58,7 @@ preferencesRouter.get(
     async (req: Request, res: Response) => {
         try {
             const userAddress = req.user!.address
-            const { portfolioId } = req.params
+            const portfolioId = routeParam(req, 'portfolioId')
 
             const portfolio = await portfolioStorage.getPortfolio(portfolioId)
             if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
@@ -98,7 +100,7 @@ preferencesRouter.put(
     async (req: Request, res: Response) => {
         try {
             const userAddress = req.user!.address
-            const { portfolioId } = req.params
+            const portfolioId = routeParam(req, 'portfolioId')
 
             const portfolio = await portfolioStorage.getPortfolio(portfolioId)
             if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
@@ -142,7 +144,7 @@ preferencesRouter.delete(
     async (req: Request, res: Response) => {
         try {
             const userAddress = req.user!.address
-            const { portfolioId } = req.params
+            const portfolioId = routeParam(req, 'portfolioId')
 
             const deleted = notificationService.deletePortfolioOverride(userAddress, portfolioId)
             if (!deleted) return fail(res, 404, 'NOT_FOUND', 'No override configured for this portfolio')

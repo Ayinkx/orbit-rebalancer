@@ -76,6 +76,11 @@ vi.mock('../services/stellar.js', () => {
     return { StellarService }
 })
 
+// The owner check reads the portfolio from storage before the route runs.
+vi.mock('../services/portfolioStorage.js', () => ({
+    portfolioStorage: { getPortfolio: mockGetPortfolio },
+}))
+
 vi.mock('../services/serviceContainer.js', () => ({
     rebalanceHistoryService: {
         recordRebalanceEvent: vi.fn(),

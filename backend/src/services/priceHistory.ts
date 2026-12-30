@@ -5,6 +5,7 @@ import {
     PRICE_HISTORY_BACKFILL_MAX_DAYS,
     PRICE_HISTORY_BACKFILL_MIN_DAYS,
 } from '../config/priceHistoryConfig.js'
+import type { PricesMap } from '../types/index.js'
 import { logger } from '../utils/logger.js'
 
 const TRACKED_ASSETS = ['XLM', 'BTC', 'ETH', 'USDC']
@@ -13,7 +14,7 @@ const reflector = new ReflectorService()
 
 
 export async function snapshotPrices(): Promise<void> {
-    let prices: Record<string, number>
+    let prices: PricesMap
     try {
         prices = await reflector.getCurrentPrices()
     } catch (err) {
@@ -24,7 +25,7 @@ export async function snapshotPrices(): Promise<void> {
     }
 
     for (const asset of TRACKED_ASSETS) {
-        const price = prices[asset]
+        const price = prices[asset]?.price
         if (price == null || !Number.isFinite(price)) continue
         try {
             await insertPriceSnapshot(asset, price)

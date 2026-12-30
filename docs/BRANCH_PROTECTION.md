@@ -1,6 +1,8 @@
 # Branch Protection Rules & Required CI Checks
 
-This document describes the branch protection rules enforced on the `main` branch, the CI checks that must pass before a pull request can be merged, and the expected merge workflow for contributors.
+This document describes the branch protection rules for the `main` branch, the CI checks that must pass before a pull request can be merged, and the expected merge workflow for contributors.
+
+The rules are repository settings, not files, so a maintainer has to turn them on. See [Configuring Branch Protection](#configuring-branch-protection-maintainers).
 
 ---
 
@@ -37,13 +39,13 @@ determine which job names are required to merge a pull request.
 
 | Workflow | Events | Purpose |
 | --- | --- | --- |
-| [Dependabot Auto-Merge](../.github/workflows/dependabot-auto-merge.yml) | Pull request | Processes eligible Dependabot updates |
+| [CI](../.github/workflows/ci.yml) | Pull request, and push to `main` | Builds, type-checks, lints and tests the backend, frontend and contracts |
+| [Dependency Audit](../.github/workflows/npm-audit.yml) | Weekly schedule and manual runs | Looks for known vulnerabilities in the npm dependencies |
 | [Env Example Validation](../.github/workflows/env-example-validation.yml) | Pull request and push, with path filters | Checks environment examples against the source and docs |
 | [Generated Artifact Guard](../.github/workflows/generated-artifact-guard.yml) | Pull request and push | Checks generated artifacts |
-| [Merge PR linked to Stellar Wave issues](../.github/workflows/merge-open-prs.yml) | Pull request opened against `main` | Processes pull requests linked to eligible Stellar Wave issues |
 | [Observability Config Lint](../.github/workflows/observability-lint.yml) | Pull request and push, with path filters | Validates observability configuration |
 | [PR Lint](../.github/workflows/pr-lint.yml) | Pull request | Checks for an issue link or a rationale |
-| [Release Please](../.github/workflows/release-please.yml) | Push to `main` | Maintains the release pull request |
+| [Release Please](../.github/workflows/release-please.yml) | Manual runs | Maintains the release pull request |
 | [SBOM Generation & Dependency Integrity](../.github/workflows/sbom.yml) | Pull requests to `main`, path-filtered pushes to `main`, and published releases | Checks dependencies and generates software bills of materials |
 | [Secret Scan](../.github/workflows/secret-scan.yml) | Pull request and push | Scans for leaked secrets |
 | [Terraform DR Plan Validation](../.github/workflows/terraform-dr.yml) | Pull request and push, with path filters | Validates disaster-recovery infrastructure configuration |
@@ -132,7 +134,7 @@ Branch protection rules are configured in **Settings → Branches → Branch pro
    - ✅ **Require branches to be up to date before merging**
    - ✅ **Require linear history**
    - ✅ **Do not allow bypassing the above settings** (include administrators)
-5. Under **Status checks that are required**, select the always-running job names you intend to enforce.
+5. Under **Status checks that are required**, select the jobs of the CI workflow (`Repository checks`, `Backend build`, `Backend tests (1 of 4)` to `(4 of 4)`, `Backend coverage`, `Frontend`, `Contracts`), `guard-generated-artifacts` and the secret scan. They run on every pull request.
 6. Save the rule.
 
 For workflows with path filters, check how skipped runs interact with required checks before adding a job to the rule.

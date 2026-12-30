@@ -19,7 +19,7 @@ const CONTRACT = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEWCEUNYQZ2QZ2QZ2QZ2QZ2QZ2QZ2Q'
 const event = (pagingToken: string, txHash = pagingToken) => ({
     contractId: CONTRACT, topic: ['portfolio', 'rebalance_executed'],
     value: ['portfolio-1', 'user-1'], ledger: 1000,
-    ledgerClosedAt: '2026-10-22T00:00:00Z', txHash, pagingToken,
+    ledgerClosedAt: '2026-10-22T00:00:00Z', txHash, id: pagingToken,
 })
 const page = (...events: ReturnType<typeof event>[]) => ({ events, latestLedger: 1000 })
 

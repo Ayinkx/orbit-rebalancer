@@ -169,7 +169,9 @@ export function snapshotWorkerRuntimeStatus(status: WorkerRuntimeStatus): Worker
     return { ...status }
 }
 
-export async function handleFinalFailure(job: Job, error: unknown): Promise<void> {
+export async function handleFinalFailure(job: Job | undefined, error: unknown): Promise<void> {
+    // BullMQ reports a failure without a job when the job was already removed.
+    if (!job) return;
     const maxAttempts = job.opts.attempts || 3;
     if (job.attemptsMade < maxAttempts) {
         return;

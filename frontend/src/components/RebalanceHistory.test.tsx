@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import RebalanceHistory from './RebalanceHistory'
 
@@ -208,6 +208,14 @@ describe('RebalanceHistory', () => {
   });
 
   describe('snapshots', () => {
+    // The page shows "N days ago", so pin today's date.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2025-01-20T12:00:00Z') })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
     it('matches snapshot with fetched history data', async () => {
       useHistoryMock.mockReturnValue({
         data: {

@@ -401,7 +401,7 @@ For main domain terms used in this contract, see [docs/GLOSSARY.md](../docs/GLOS
 
 ## Error Codes (`contracts/src/types.rs`)
 
-`Error` is declared with `#[repr(u32)]`, so values are stable numeric codes:
+`Error` is declared with `#[repr(u32)]`, so values are stable numeric codes. Code `27` is unused.
 
 | Code | Variant | Description | Recovery Action |
 |------|---------|-------------|-----------------|
@@ -413,7 +413,7 @@ For main domain terms used in this contract, see [docs/GLOSSARY.md](../docs/GLOS
 | `6` | `ExcessiveDrift` | Computed portfolio drift exceeds the allowed maximum. | Review your target allocations. Consider rebalancing in smaller steps or adjusting the rebalance threshold to a higher value. |
 | `7` | `AlreadyInitialized` | The `initialize` function was called on an already-initialized contract. | No action needed — the contract is already set up. |
 | `8` | `InvalidThreshold` | Rebalance threshold is outside the allowed range (1–50%). | Provide a `rebalance_threshold` between `MIN_REBALANCE_THRESHOLD` (1) and `MAX_REBALANCE_THRESHOLD` (50). |
-| `9` | `InvalidSlippageTolerance` | Slippage tolerance is outside the allowed range (10–500 bps). | Provide a `slippage_tolerance` between `MIN_SLIPPAGE_TOLERANCE_BPS` (10) and `MAX_SLIPPAGE_TOLERANCE_BPS` (50). |
+| `9` | `InvalidSlippageTolerance` | Slippage tolerance is outside the allowed range (10–500 bps). | Provide a `slippage_tolerance` between `MIN_SLIPPAGE_TOLERANCE_BPS` (10) and `MAX_SLIPPAGE_TOLERANCE_BPS` (500). |
 | `10` | `SlippageExceeded` | Post-trade balances deviated beyond the portfolio's configured slippage tolerance. | Increase `slippage_tolerance` on the portfolio or split the rebalance into smaller trades. Check market liquidity for the affected assets. |
 | `11` | `TooManyAssets` | A portfolio's target allocation map exceeds `MAX_PORTFOLIO_ASSETS` (10). | Reduce the number of assets in the `target_allocations` map to 10 or fewer. |
 | `12` | `StaleOraclePrice` | Reflector oracle price data is stale. | Retry after oracle data refreshes. |
@@ -422,7 +422,7 @@ For main domain terms used in this contract, see [docs/GLOSSARY.md](../docs/GLOS
 | `15` | `InvalidAssetDecimals` | An asset's decimal count exceeds `MAX_ASSET_DECIMALS` (18) or is otherwise invalid. | Verify the asset's decimal configuration. Stellar assets typically use 7 decimals; other assets may use up to 18. |
 | `16` | `UnsupportedSlippagePolicyVersion` | The portfolio's `slippage_policy_version` is not recognized by the current contract version. | Upgrade the contract to a version that supports the portfolio's policy version, or recreate the portfolio with the current `CURRENT_SLIPPAGE_POLICY_VERSION`. |
 | `17` | `InvalidWithdrawAmount` | The withdrawal or deposit amount is zero, negative, or invalid. | Provide a positive amount. |
-| `18` | `PortfolioPaused` | The portfolio is in a paused state (user-paused, admin emergency, or circuit breaker). | Check the portfolio's `pause_reason` field to determine the cause. Admin can toggle emergency stop; user may need to unpause. |
+| `18` | `PortfolioPaused` | The portfolio is in a paused state (paused by its owner or by an admin emergency). | Check the portfolio's `pause_reason` field to determine the cause. Admin can toggle emergency stop; user may need to unpause. |
 | `19` | `InsufficientBalance` | The portfolio's current balance is insufficient for the requested operation. | Deposit additional funds into the portfolio before retrying the operation. Verify `current_balances` via `get_portfolio`. |
 | `20` | `MissingPrice` | A required asset price could not be retrieved from the Reflector oracle. | Ensure the Reflector oracle contract is deployed and reachable. Verify the asset key matches the reflector's supported asset list. |
 | `21` | `PortfolioNotFound` | The requested portfolio ID does not exist in persistent contract storage. | Verify the portfolio ID is correct. |
@@ -431,20 +431,24 @@ For main domain terms used in this contract, see [docs/GLOSSARY.md](../docs/GLOS
 | `24` | `InvalidCooldown` | The cooldown duration is invalid. | Provide a valid cooldown setting. |
 | `25` | `AssetNotSupported` | An asset in the portfolio has no price data available from the Reflector oracle. | Verify the asset is listed in the Reflector oracle. Check the asset's contract address or Stellar issuer is correctly specified. |
 | `26` | `InvalidAmount` | A deposit or trade amount is zero, negative, or below the minimum trade size. | Provide a positive amount greater than the minimum trade size. |
-| `27` | `WithdrawFailed` | A withdrawal operation could not be completed. | Check that the portfolio has sufficient balance and is not paused. Verify the withdrawal amount does not exceed available balances. |
 | `28` | `InvalidAllocationSum` | A portfolio's target allocations no longer sum to exactly 100% at rebalance time. | Update the portfolio's target allocations so they sum to exactly 100% before retrying. |
 | `29` | `BatchTooLarge` | `batch_rebalance` was called with more than `MAX_BATCH_REBALANCE_PORTFOLIOS` (10) portfolio IDs. | Split the batch into groups of 10 or fewer portfolio IDs per call. |
 | `30` | `InvalidOracleAddress` | The address passed to `initialize` as `reflector_address` does not behave like a Reflector oracle (its `base()` call failed or returned unexpectedly). | Verify the Reflector contract address is correct and deployed on the target network before calling `initialize`. |
-| `31` | `TemplateNotFound` | `update_template` or `create_portfolio_from_template` referenced a template name that does not exist. | Call `list_templates` to see available names, or `create_template` first. |
-| `32` | `TemplateAlreadyExists` | `create_template` was called with a name that is already in use. | Use `update_template` to change an existing template, or choose a different name. |
-| `33` | `TooManyTemplates` | The template registry already holds `MAX_TEMPLATES` (50) entries. | There is no delete entrypoint. Repurpose an existing template's allocations via `update_template` instead of creating a new one. |
-| `38` | `NoPendingAdmin` | `accept_admin` was called while no admin transfer is in flight. | Have the current admin call `propose_admin` first, or check `get_pending_admin` before accepting. |
-| `39` | `InvalidAdminProposal` | `propose_admin` was called with the address that is already the current admin. | Propose a different address; re-proposing the incumbent would be a no-op transfer. |
+| `31` | `TimelockNotElapsed` | A time-locked admin action was attempted before its waiting period ended. | Wait until the timelock has passed, then try again. |
+| `32` | `InvalidSlippageLimit` | A slippage limit is outside the allowed range. | Provide a limit within the documented slippage bounds. |
+| `33` | `InvalidPrice` | A price is zero or negative, for example a stop-loss trigger price. | Provide a price greater than zero. |
+| `34` | `TemplateNotFound` | `update_template` or `create_portfolio_from_template` referenced a template name that does not exist. | Call `list_templates` to see available names, or `create_template` first. |
+| `35` | `TemplateAlreadyExists` | `create_template` was called with a name that is already in use. | Use `update_template` to change an existing template, or choose a different name. |
+| `36` | `TooManyTemplates` | The template registry already holds `MAX_TEMPLATES` (50) entries. | There is no delete entrypoint. Repurpose an existing template's allocations via `update_template` instead of creating a new one. |
+| `37` | `InvalidSplitPercentage` | `split_portfolio` was called with a percentage that would leave one side empty. | Provide a percentage inside the allowed range. |
+| `38` | `CannotMergeSamePortfolio` | `merge_portfolios` was called with the same portfolio on both sides. | Pass two different portfolio IDs. |
+| `39` | `PortfolioOwnerMismatch` | The two portfolios of a merge belong to different users. | Merge only portfolios that have the same owner. |
 | `40` | `ArithmeticOverflow` | An arithmetic operation overflowed. | Report this error with the full transaction envelope to the maintainers. |
 | `41` | `Unauthorized` | Caller authenticated successfully but is neither the contract admin nor a registered operator for an operator-eligible entrypoint. | Use an admin or registered operator address. |
 | `42` | `NoPendingAdmin` | `accept_admin` was called while no admin transfer is in flight. | Have the current admin call `propose_admin` first, or check `get_pending_admin` before accepting. |
 | `43` | `InvalidAdminProposal` | `propose_admin` was called with the address that is already the current admin. | Propose a different address; re-proposing the incumbent would be a no-op transfer. |
 | `44` | `TooManyPortfolios` | Portfolio creation failed because the user reached the maximum allowed portfolios. | Close an existing portfolio via `close_portfolio` before creating a new one. |
+| `45` | `CircuitBreakerTripped` | A price moved further from its recent average than the portfolio's circuit breaker allows, so the rebalance was refused. Other portfolios are not affected. | Retry once the price settles, or have the owner widen the portfolio's circuit-breaker settings. |
 
 For common invocation examples and debugging commands, see the [Soroban Cookbook](../docs/soroban-cookbook.md).
 
@@ -488,7 +492,7 @@ The contract uses Soroban contract types (`#[contracttype]`) which are encoded a
 - `PriceData` (`contracts/src/reflector.rs`)
   - Struct with `price: i128` and `timestamp: u64`.
 
-For call builders and generated client bindings, use Soroban CLI/SDK tooling against the compiled WASM artifact.
+For call builders and generated client bindings, use Stellar CLI/SDK tooling against the compiled WASM artifact.
 
 ## Property-Based Tests (`contracts/src/property_tests.rs`)
 

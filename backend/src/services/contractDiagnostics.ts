@@ -1,5 +1,5 @@
-import { Horizon, Contract } from '@stellar/stellar-sdk'
-const { Server } = Horizon
+import { Contract, Horizon, StrKey } from '@stellar/stellar-sdk'
+import { sorobanRpcEndpointPool } from './stellar.js'
 import { validateStartupConfigOrThrow } from '../config/startupConfig.js'
 import { logger } from '../utils/logger.js'
 
@@ -33,10 +33,11 @@ async function withTimeout<T>(
     timeoutMs: number,
     errorMessage: string
 ): Promise<T> {
+    let timer: NodeJS.Timeout | undefined
     const timeout = new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error(errorMessage)), timeoutMs)
+        timer = setTimeout(() => reject(new Error(errorMessage)), timeoutMs)
     })
-    return Promise.race([promise, timeout])
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
 export async function runContractDiagnostics(): Promise<ContractDiagnosticsResult> {
@@ -79,7 +80,7 @@ export async function runContractDiagnostics(): Promise<ContractDiagnosticsResul
         return buildResult(checks, startTime)
     }
 
-    const contractCheck = await runContractExistsCheck(contractAddress, network, horizonUrl)
+    const contractCheck = await runContractExistsCheck(contractAddress, network)
     checks.push(contractCheck)
 
     return buildResult(checks, startTime)
@@ -92,9 +93,9 @@ async function runNetworkCheck(
     const checkStart = Date.now()
 
     try {
-        const server = new Server(horizonUrl)
+        const server = new Horizon.Server(horizonUrl, { allowHttp: horizonUrl.startsWith('http://') })
         await withTimeout(
-            server.getHealth(),
+            server.root(),
             5000,
             'Network health check timed out'
         )
@@ -119,43 +120,35 @@ async function runNetworkCheck(
     }
 }
 
+/**
+ * Looks up the contract instance on the ledger. This is a read, so it needs no
+ * signing key and does not depend on the contract exposing a given method.
+ */
 async function runContractExistsCheck(
     contractAddress: string,
-    network: string,
-    horizonUrl: string
+    network: string
 ): Promise<ContractCheck> {
     const checkStart = Date.now()
 
-    try {
-        const server = new Server(horizonUrl)
-        const networkConfig = network === 'mainnet'
-            ? { httpUrl: horizonUrl, networkPassphrase: Server.NETWORK_NAMES.MAINNET }
-            : { httpUrl: horizonUrl, networkPassphrase: Server.NETWORK_NAMES.TESTNET }
-
-        const contract = new Contract(contractAddress, networkConfig)
-
-        const dummyKey = Buffer.alloc(32)
-        const result = await withTimeout(
-            contract.call({ method: 'VERSION', args: [] }),
-            5000,
-            'Contract call timed out'
-        ).catch(() => {
-            const tryKey = Buffer.alloc(32, 0)
-            return contract.call({ method: 'version', args: [] }).catch(() => {
-                return contract.call({ method: 'get_version', args: [] })
-            })
-        })
-
+    if (!StrKey.isValidContract(contractAddress)) {
         return {
             name: 'contract-exists',
-            passed: true,
-            message: `Contract ${maskAddress(contractAddress)} is reachable`,
-            durationMs: Date.now() - checkStart
+            passed: false,
+            message: `Contract address ${maskAddress(contractAddress)} is invalid`,
+            durationMs: Date.now() - checkStart,
+            error: 'Invalid contract address format'
         }
-    } catch (err) {
-        const message = err instanceof Error ? err.message : String(err)
+    }
 
-        if (message.includes('resourceNotFound') || message.includes('404')) {
+    try {
+        const instanceKey = new Contract(contractAddress).getFootprint()
+        const { entries } = await withTimeout(
+            sorobanRpcEndpointPool.call((server) => server.getLedgerEntries(instanceKey)),
+            CONTRACT_CHECK_TIMEOUT_MS,
+            'Contract lookup timed out'
+        )
+
+        if (entries.length === 0) {
             return {
                 name: 'contract-exists',
                 passed: false,
@@ -165,15 +158,14 @@ async function runContractExistsCheck(
             }
         }
 
-        if (message.includes('InvalidContract') || message.includes('invalid')) {
-            return {
-                name: 'contract-exists',
-                passed: false,
-                message: `Contract address ${maskAddress(contractAddress)} is invalid`,
-                durationMs: Date.now() - checkStart,
-                error: 'Invalid contract address format'
-            }
+        return {
+            name: 'contract-exists',
+            passed: true,
+            message: `Contract ${maskAddress(contractAddress)} is reachable`,
+            durationMs: Date.now() - checkStart
         }
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
 
         return {
             name: 'contract-exists',

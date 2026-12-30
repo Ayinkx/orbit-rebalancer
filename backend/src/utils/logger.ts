@@ -25,8 +25,10 @@ const baseLogger = pino({
         const fields: Record<string, string> = {}
         if (requestId) fields.requestId = requestId
         if (correlationId) fields.correlation_id = correlationId
-        if (ctxTraceId || otelTraceId) fields.trace_id = ctxTraceId || otelTraceId
-        if (ctxSpanId || otelSpanId) fields.span_id = ctxSpanId || otelSpanId
+        const traceId = ctxTraceId || otelTraceId
+        const spanId = ctxSpanId || otelSpanId
+        if (traceId) fields.trace_id = traceId
+        if (spanId) fields.span_id = spanId
         return fields
     },
     hooks: {
@@ -61,7 +63,7 @@ type AppLogger = Omit<typeof baseLogger, 'fatal' | 'error' | 'warn' | 'info' | '
 const logger = baseLogger as AppLogger
 
 const logAudit = (action: string, fields: Record<string, unknown> = {}): void => {
-    logger.info({ event: 'audit', action, ...fields }, 'audit')
+    logger.info({ ...fields, event: 'audit', action }, 'audit')
 }
 
 export { logger, logAudit }

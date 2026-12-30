@@ -22,6 +22,8 @@ export interface PortfolioRow {
 export interface PortfolioPageCursor {
     createdAt: string
     id: string
+    /** Matching rows when the cursor was issued, used to detect list changes. */
+    total?: number
 }
 
 export interface PortfolioPage {

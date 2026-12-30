@@ -130,7 +130,7 @@ describe('SPR-2026-153: State Consistency in Backtest Price Window', () => {
             expect(response.body.error.code).toBe('HISTORICAL_DATA_UNAVAILABLE')
             expect(response.body.error.message).toBe('Historical prices unavailable for XLM')
 
-            const recordId = response.body.error.details?.recordId
+            const recordId = response.body.meta?.recordId
             expect(recordId).toBeDefined()
 
             // Query the persisted record
@@ -166,7 +166,7 @@ describe('SPR-2026-153: State Consistency in Backtest Price Window', () => {
             expect(response.body.error.code).toBe('HISTORICAL_DATA_UNAVAILABLE')
             expect(response.body.error.message).toBe('Not enough overlapping price history across the selected assets')
 
-            const recordId = response.body.error.details?.recordId
+            const recordId = response.body.meta?.recordId
             expect(recordId).toBeDefined()
 
             const getRes = await request(app).get(`/api/v1/backtest/${recordId}`)
@@ -201,13 +201,13 @@ describe('SPR-2026-153: State Consistency in Backtest Price Window', () => {
                 .send({ portfolioId })
 
             expect(response.status).toBe(503)
-            expect(response.body.error.details?.recordId).toBeDefined()
+            expect(response.body.meta?.recordId).toBeDefined()
 
             // Lock must be cleanly released despite the interruption
             expect(backtestStorage.isLocked(portfolioId)).toBe(false)
 
             // Check that the interrupted record is marked failed
-            const record = await backtestStorage.getRecord(response.body.error.details.recordId)
+            const record = await backtestStorage.getRecord(response.body.meta.recordId)
             expect(record?.status).toBe('failed')
             expect(record?.error).toBe(response.body.error.message)
             expect(record?.error).toBe('Historical prices unavailable for XLM')

@@ -57,6 +57,22 @@ const ConsentModal: React.FC<ConsentModalProps> = ({ userId, onAccept, onOpenLeg
                 >
                     {formatLegalVersionLabel()}
                 </p>
+                <section
+                    aria-labelledby="consent-version-history"
+                    className="mb-6 rounded-lg border border-gray-200 dark:border-gray-700 p-3 text-xs text-gray-600 dark:text-gray-400"
+                >
+                    <h3 id="consent-version-history" className="font-semibold text-gray-800 dark:text-gray-200">
+                        Consent document version history
+                    </h3>
+                    <p className="mt-1">
+                        You are asked again when a new version takes effect. Check what changed before re-accepting:
+                    </p>
+                    <ul className="mt-1 list-disc space-y-1 pl-4">
+                        <li>Terms of Service may include updated disclaimers.</li>
+                        <li>Privacy Policy may include updated data handling.</li>
+                        <li>Cookie Policy may include updated cookie usage.</li>
+                    </ul>
+                </section>
                 <div className="space-y-4">
                     <label className="flex items-start gap-3 cursor-pointer">
                         <input

@@ -125,7 +125,6 @@ logs
 
 # Rust/Cargo
 target/
-Cargo.lock
 **/*.rs.bk
 
 # Soroban

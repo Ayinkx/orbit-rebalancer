@@ -2,7 +2,7 @@
 
 This roadmap outlines planned features and improvements for the Orbit Rebalancer.
 
-*Last verified: 2026-09-30 against commit [`717ea95`](https://github.com/Ayinkx/orbit-rebalancer/commit/717ea95).*
+*Last verified: 2026-12-30.*
 
 ## ✅ Shipped
 
@@ -11,7 +11,7 @@ These items previously appeared here as "in progress" or "upcoming" work. They a
 | Feature | Where it lives |
 | --- | --- |
 | Docker Compose profiles | `deployment/docker-compose.yml` — the default stack (`frontend`, `backend`, `reflector-mock`) plus the `full-stack` (Redis, PostgreSQL), `observability` (Prometheus, Grafana, Loki, Jaeger, Alertmanager), and `analytics` (Umami) profiles |
-| Sharded backend CI tests | `.github/workflows/backend-tests.yml` — four parallel shards with merged blob coverage |
+| Sharded backend CI tests | `.github/workflows/ci.yml` — four parallel shards with merged blob coverage |
 | Health smoke tests | `scripts/health-smoke.sh`, run with `npm run smoke`, against local, staging, or production |
 | Email + webhook notifications | `backend/src/services/notificationService.ts`, `notificationDelivery.ts`, `webhookDeadLetter.ts`, `backend/src/api/notifications.routes.ts` |
 | Analytics dashboard | `frontend/src/pages/Analytics.tsx`, backed by `backend/src/api/analytics.routes.ts` |

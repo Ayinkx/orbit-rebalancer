@@ -77,6 +77,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
 
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send(payload)
                 .expect((res) => {
                     expect([200, 201]).toContain(res.status)
@@ -94,6 +95,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('returns 400 for missing required fields (no userAddress)', async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({ allocations: { XLM: 60, USDC: 40 }, threshold: 5 })
                 .expect(400)
 
@@ -105,6 +107,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('returns 400 for missing allocations', async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({ userAddress: OWNER_ADDRESS, threshold: 5 })
                 .expect(400)
 
@@ -115,6 +118,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('returns 400 for missing threshold', async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({ userAddress: OWNER_ADDRESS, allocations: { XLM: 60, USDC: 40 } })
                 .expect(400)
 
@@ -125,6 +129,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('returns 400 if allocations do not sum to 100%', async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 30 },
@@ -139,6 +144,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('returns 400 if threshold is out of range (too high)', async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -153,6 +159,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('returns 400 if threshold is out of range (too low)', async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -167,6 +174,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('accepts optional slippageTolerance', async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -184,6 +192,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('accepts strategy parameter', async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -202,6 +211,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -277,6 +287,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('returns portfolios for valid address', async () => {
             await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -332,6 +343,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -345,6 +357,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('archives portfolio and returns success', async () => {
             const res = await request(app)
                 .delete(`/api/portfolio/${portfolioId}`)
+                .set(authHeader(OWNER_ADDRESS))
                 .expect(200)
 
             expect(res.body.success).toBe(true)
@@ -353,9 +366,10 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         })
 
         it('returns 400 if portfolio already archived', async () => {
-            await request(app).delete(`/api/portfolio/${portfolioId}`).expect(200)
+            await request(app).delete(`/api/portfolio/${portfolioId}`).set(authHeader(OWNER_ADDRESS)).expect(200)
             const res = await request(app)
                 .delete(`/api/portfolio/${portfolioId}`)
+                .set(authHeader(OWNER_ADDRESS))
                 .expect(400)
 
             expect(res.body.success).toBe(false)
@@ -363,7 +377,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         })
 
         it('archived portfolio excluded from default list', async () => {
-            await request(app).delete(`/api/portfolio/${portfolioId}`).expect(200)
+            await request(app).delete(`/api/portfolio/${portfolioId}`).set(authHeader(OWNER_ADDRESS)).expect(200)
 
             const listRes = await request(app)
                 .get(`/api/user/${OWNER_ADDRESS}/portfolios`)
@@ -375,7 +389,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         })
 
         it('archived portfolio included when include_archived=true', async () => {
-            await request(app).delete(`/api/portfolio/${portfolioId}`).expect(200)
+            await request(app).delete(`/api/portfolio/${portfolioId}`).set(authHeader(OWNER_ADDRESS)).expect(200)
 
             const listRes = await request(app)
                 .get(`/api/user/${OWNER_ADDRESS}/portfolios?include_archived=true`)
@@ -387,7 +401,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         })
 
         it('portfolio record still accessible by direct ID after archive', async () => {
-            await request(app).delete(`/api/portfolio/${portfolioId}`).expect(200)
+            await request(app).delete(`/api/portfolio/${portfolioId}`).set(authHeader(OWNER_ADDRESS)).expect(200)
 
             const res = await request(app)
                 .get(`/api/portfolio/${portfolioId}`)
@@ -404,6 +418,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -412,12 +427,13 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
             if (res.body.success) {
                 portfolioId = res.body.data.portfolioId
             }
-            await request(app).delete(`/api/portfolio/${portfolioId}`).expect(200)
+            await request(app).delete(`/api/portfolio/${portfolioId}`).set(authHeader(OWNER_ADDRESS)).expect(200)
         })
 
         it('restores portfolio and returns success', async () => {
             const res = await request(app)
                 .post(`/api/portfolio/${portfolioId}/restore`)
+                .set(authHeader(OWNER_ADDRESS))
                 .expect(200)
 
             expect(res.body.success).toBe(true)
@@ -427,6 +443,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('portfolio appears in default list after restore', async () => {
             await request(app)
                 .post(`/api/portfolio/${portfolioId}/restore`)
+                .set(authHeader(OWNER_ADDRESS))
                 .expect(200)
 
             const listRes = await request(app)
@@ -441,10 +458,12 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('returns 400 if portfolio is not archived', async () => {
             await request(app)
                 .post(`/api/portfolio/${portfolioId}/restore`)
+                .set(authHeader(OWNER_ADDRESS))
                 .expect(200)
 
             const res = await request(app)
                 .post(`/api/portfolio/${portfolioId}/restore`)
+                .set(authHeader(OWNER_ADDRESS))
                 .expect(400)
 
             expect(res.body.success).toBe(false)
@@ -454,6 +473,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('returns 404 for non-existent portfolio', async () => {
             const res = await request(app)
                 .post('/api/portfolio/non-existent-id/restore')
+                .set(authHeader(OWNER_ADDRESS))
                 .expect(404)
 
             expect(res.body.success).toBe(false)
@@ -467,6 +487,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -478,32 +499,44 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
             }
         })
 
-        it('POST /api/portfolio/:id/rebalance requires auth when JWT enabled', async () => {
-            const res = await request(app)
-                .post(`/api/portfolio/${portfolioId}/rebalance`)
-                .send({})
-                .expect((res) => {
-                    expect([200, 201, 400, 409, 401, 403]).toContain(res.status)
-                })
-
-            if (res.status === 401) {
-                expect(res.body.success).toBe(false)
-            }
+        it.each([
+            ['post', '/api/portfolio', { userAddress: OWNER_ADDRESS, allocations: { XLM: 60, USDC: 40 }, threshold: 5 }],
+            ['put', '/api/portfolio/:id', { threshold: 10 }],
+            ['put', '/api/portfolio/:id/allocations', { allocations: { XLM: 50, USDC: 50 } }],
+            ['post', '/api/portfolio/:id/rebalance', {}],
+            ['post', '/api/portfolio/:id/rebalance/dry-run', {}],
+            ['post', '/api/portfolio/:id/share', {}],
+            ['delete', '/api/portfolio/:id', undefined],
+        ] as const)('%s %s needs a signed-in caller', async (method, path, body) => {
+            const res = await request(app)[method](path.replace(':id', portfolioId)).send(body).expect(401)
+            expect(res.body.success).toBe(false)
         })
 
-        it('returns 403 when rebalancing another users portfolio with JWT', async () => {
-            const res = await request(app)
-                .post(`/api/portfolio/${portfolioId}/rebalance`)
+        it.each([
+            ['post', '/api/portfolio', { userAddress: OWNER_ADDRESS, allocations: { XLM: 60, USDC: 40 }, threshold: 5 }],
+            ['put', '/api/portfolio/:id', { threshold: 10 }],
+            ['put', '/api/portfolio/:id/allocations', { allocations: { XLM: 50, USDC: 50 } }],
+            ['post', '/api/portfolio/:id/rebalance', {}],
+            ['post', '/api/portfolio/:id/rebalance/dry-run', {}],
+            ['post', '/api/portfolio/:id/share', {}],
+            ['delete', '/api/portfolio/:id', undefined],
+        ] as const)('%s %s refuses anyone but the owner', async (method, path, body) => {
+            const res = await request(app)[method](path.replace(':id', portfolioId))
                 .set(authHeader(OTHER_ADDRESS))
-                .send({})
-                .expect((res) => {
-                    expect([403, 400, 409, 500]).toContain(res.status)
-                })
+                .send(body)
+                .expect(403)
+            expect(res.body.error.code).toBe('FORBIDDEN')
+        })
 
-            if (res.status === 403) {
-                expect(res.body.success).toBe(false)
-                expect(res.body.error.code).toBe('FORBIDDEN')
-            }
+        it('leaves the portfolio unchanged after refused requests', async () => {
+            await request(app).delete(`/api/portfolio/${portfolioId}`).set(authHeader(OTHER_ADDRESS)).expect(403)
+            const res = await request(app).get(`/api/portfolio/${portfolioId}`).expect(200)
+            expect(res.body.data.portfolio.threshold).toBe(5)
+        })
+
+        it('lists only the caller\'s own portfolios', async () => {
+            const res = await request(app).get('/api/portfolios?limit=100').set(authHeader(OTHER_ADDRESS)).expect(200)
+            expect(res.body.data.portfolios.every((p: any) => p.userAddress === OTHER_ADDRESS)).toBe(true)
         })
 
         it('GET /api/portfolio/:id/export requires auth for other users', async () => {
@@ -526,6 +559,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('POST /api/portfolio returns correct envelope structure', async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -548,6 +582,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('GET /api/portfolio/:id returns correct envelope structure', async () => {
             const createRes = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -595,6 +630,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -638,6 +674,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -656,6 +693,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
 
             const dryRunRes = await request(app)
                 .post(`/api/portfolio/${portfolioId}/rebalance/dry-run`)
+                .set(authHeader(OWNER_ADDRESS))
                 .send({})
                 .expect(200)
 
@@ -671,10 +709,12 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
 
             await request(app)
                 .post(`/api/portfolio/${portfolioId}/rebalance/dry-run`)
+                .set(authHeader(OWNER_ADDRESS))
                 .send({})
                 .expect(200)
             await request(app)
                 .post(`/api/portfolio/${portfolioId}/rebalance/dry-run`)
+                .set(authHeader(OWNER_ADDRESS))
                 .send({})
                 .expect(200)
 
@@ -689,6 +729,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -740,6 +781,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -797,6 +839,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -839,6 +882,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 70, USDC: 30 },
@@ -878,6 +922,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
             // Verify clone appears in GET /portfolios list
             const listRes = await request(app)
                 .get('/api/portfolios?limit=100')
+                .set(authHeader(OWNER_ADDRESS))
                 .expect(200)
 
             expect(listRes.body.success).toBe(true)
@@ -892,6 +937,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         it('returns 404 for cloning non-existent portfolio', async () => {
             const res = await request(app)
                 .post('/api/portfolio/non-existent-id/clone')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({ name: 'Invalid Clone' })
                 .expect(404)
 
@@ -906,6 +952,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         beforeEach(async () => {
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -1002,6 +1049,7 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
             // create a source portfolio
             const res = await request(app)
                 .post('/api/portfolio')
+                .set(authHeader(OWNER_ADDRESS))
                 .send({
                     userAddress: OWNER_ADDRESS,
                     allocations: { XLM: 60, USDC: 40 },
@@ -1031,24 +1079,30 @@ describe('Portfolio CRUD API Integration Tests with JWT Authentication', () => {
         });
 
         it('clones with overridden metadata', async () => {
-            const newOwner = OTHER_ADDRESS;
-            const overrides = { userAddress: newOwner, threshold: 10 };
             const res = await request(app)
                 .post(`/api/portfolio/${sourceId}/clone`)
                 .set(authHeader(OWNER_ADDRESS))
-                .send(overrides)
+                .send({ userAddress: OWNER_ADDRESS, threshold: 10 })
                 .expect(201);
 
             expect(res.body.success).toBe(true);
-            const newId = res.body.data.newPortfolioId;
             const getRes = await request(app)
-                .get(`/api/portfolio/${newId}`)
-                .set(authHeader(newOwner))
+                .get(`/api/portfolio/${res.body.data.newPortfolioId}`)
+                .set(authHeader(OWNER_ADDRESS))
                 .expect(200);
 
-            expect(getRes.body.success).toBe(true);
-            expect(getRes.body.data.portfolio.userAddress).toBe(newOwner);
+            expect(getRes.body.data.portfolio.userAddress).toBe(OWNER_ADDRESS);
             expect(getRes.body.data.portfolio.threshold).toBe(10);
+        });
+
+        it('refuses to create the clone under someone else\'s address', async () => {
+            const res = await request(app)
+                .post(`/api/portfolio/${sourceId}/clone`)
+                .set(authHeader(OWNER_ADDRESS))
+                .send({ userAddress: OTHER_ADDRESS })
+                .expect(403);
+
+            expect(res.body.error.code).toBe('FORBIDDEN');
         });
 
         it('returns 404 if source portfolio not found', async () => {

@@ -12,7 +12,7 @@ This document provides a complete script and storyboard for creating an onboardi
 ## Scene 1: Introduction & Landing (0:00 - 0:30)
 
 ### Visual
-- Show the landing page at `https://stellar-portfolio-rebalancer.onrender.com`
+- Show the landing page at `http://localhost:3000` (or your deployed site)
 - Highlight the hero section with gradient background
 - Pan across the three feature cards (Smart Rebalancing, Multi-Wallet Support, Real-Time Feeds)
 
@@ -225,7 +225,7 @@ This document provides a complete script and storyboard for creating an onboardi
 
 ### Documentation Links
 - [Frontend State Flow](./FRONTEND_STATE_FLOW.md) - Understanding data management
-- [API Documentation](../API.md) - Backend integration details
+- [API Documentation](API.md) - Backend integration details
 - [Contributing Guide](../CONTRIBUTING.md) - Development setup
 - [README](../README.md) - Project overview and quick start
 

@@ -374,6 +374,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Event recorded",
@@ -396,6 +401,26 @@
                   "ValidationError": {
                     "$ref": "#/components/examples/ValidationError"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in as someone other than the owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -725,6 +750,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Portfolio created",
@@ -780,6 +810,26 @@
                   "ValidationError": {
                     "$ref": "#/components/examples/ValidationError"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in as someone other than the owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -930,6 +980,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Portfolio updated successfully",
@@ -1001,6 +1056,26 @@
               }
             }
           },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in as someone other than the owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Portfolio not found",
             "content": {
@@ -1061,6 +1136,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Allocations updated successfully",
@@ -1124,6 +1204,26 @@
           },
           "400": {
             "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in as someone other than the owner",
             "content": {
               "application/json": {
                 "schema": {
@@ -1200,12 +1300,37 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Allocations updated successfully"
           },
           "400": {
             "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in as someone other than the owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           },
           "404": {
             "description": "Portfolio not found"
@@ -1390,6 +1515,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Portfolio cloned",
@@ -1439,6 +1569,26 @@
           },
           "400": {
             "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in as someone other than the owner",
             "content": {
               "application/json": {
                 "schema": {
@@ -1918,7 +2068,7 @@
           "Portfolio"
         ],
         "summary": "Dry-run rebalance",
-        "description": "Preview likely rebalance outcome (estimated trades, skipped assets, guardrails) without executing trades or writing rebalance history.",
+        "description": "Return the full rebalance plan without executing trades. This dry-run performs no database writes and makes no contract call; use POST /api/portfolio/{id}/rebalance for live execution.",
         "parameters": [
           {
             "name": "id",
@@ -1929,19 +2079,214 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Dry-run preview",
+            "description": "Dry-run plan data. The response data schema is identical to GET /api/portfolio/{id}/rebalance-plan.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiEnvelope"
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "portfolioId": {
+                          "type": "string"
+                        },
+                        "totalValue": {
+                          "type": "number"
+                        },
+                        "maxSlippagePercent": {
+                          "type": "number"
+                        },
+                        "estimatedSlippageBps": {
+                          "type": "integer"
+                        },
+                        "estimatedFees": {
+                          "type": "object",
+                          "properties": {
+                            "xlm": {
+                              "type": "number"
+                            },
+                            "usd": {
+                              "type": "number"
+                            },
+                            "perTradeXlm": {
+                              "type": "number"
+                            },
+                            "tradeCount": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "assets": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "asset": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string",
+                                "enum": [
+                                  "buy",
+                                  "sell",
+                                  "hold"
+                                ]
+                              },
+                              "currentBalance": {
+                                "type": "number"
+                              },
+                              "currentValue": {
+                                "type": "number"
+                              },
+                              "currentAllocationPercent": {
+                                "type": "number"
+                              },
+                              "targetAllocationPercent": {
+                                "type": "number"
+                              },
+                              "targetValue": {
+                                "type": "number"
+                              },
+                              "driftPercent": {
+                                "type": "number"
+                              },
+                              "buyAmount": {
+                                "type": "number"
+                              },
+                              "sellAmount": {
+                                "type": "number"
+                              },
+                              "tradeValue": {
+                                "type": "number"
+                              },
+                              "projectedBalance": {
+                                "type": "number"
+                              },
+                              "projectedValue": {
+                                "type": "number"
+                              },
+                              "projectedAllocationPercent": {
+                                "type": "number"
+                              },
+                              "price": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        },
+                        "projectedAllocations": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "prices": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "$ref": "#/components/schemas/PriceData"
+                          }
+                        },
+                        "priceFeedMeta": {
+                          "type": "object"
+                        },
+                        "boundary": {
+                          "type": "object",
+                          "description": "Stable decision for this plan. Trades are in sorted asset order and quoteSnapshot is the single quote captured for the plan.",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "enum": [
+                                "no_trades_needed",
+                                "trades_required"
+                              ]
+                            },
+                            "reasonCode": {
+                              "type": "string",
+                              "enum": [
+                                "WITHIN_EVERY_THRESHOLD",
+                                "DRIFT_EXCEEDS_THRESHOLD",
+                                "TRADES_REQUIRED"
+                              ]
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "withinEveryThreshold": {
+                              "type": "boolean"
+                            },
+                            "thresholdPercent": {
+                              "type": "number"
+                            },
+                            "maxDriftPercent": {
+                              "type": "number"
+                            },
+                            "trades": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "asset": {
+                                    "type": "string"
+                                  },
+                                  "action": {
+                                    "type": "string",
+                                    "enum": [
+                                      "buy",
+                                      "sell"
+                                    ]
+                                  },
+                                  "amount": {
+                                    "type": "number"
+                                  },
+                                  "value": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "quoteSnapshot": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
                 }
               }
             }
           },
-          "400": {
-            "description": "Validation error",
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in as someone other than the owner",
             "content": {
               "application/json": {
                 "schema": {
@@ -2018,6 +2363,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Rebalance result",
@@ -2052,6 +2402,26 @@
           },
           "400": {
             "description": "Bad request (e.g. risk blocked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in as someone other than the owner",
             "content": {
               "application/json": {
                 "schema": {
@@ -4204,6 +4574,12 @@
         "in": "header",
         "name": "Authorization",
         "description": "Admin API key or bearer token"
+      },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Access token from /api/auth/login. Only checked when the server has a JWT_SECRET."
       }
     },
     "examples": {

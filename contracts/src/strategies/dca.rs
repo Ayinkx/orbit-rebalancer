@@ -1,5 +1,5 @@
 // DCA (Dollar Cost Averaging) strategy implementation
-use soroban_sdk::{Address, Env, Map};
+use soroban_sdk::{token::TokenClient, Address, Env, Map};
 use crate::{types::*, portfolio, PortfolioRebalancer};
 
 /// Configure DCA settings for a portfolio.
@@ -53,9 +53,21 @@ pub fn configure_dca(
 /// Execute DCA for a portfolio when its configured schedule has arrived.
 ///
 /// The configured amount is divided according to the portfolio's target
-/// allocations. This operation does not update the last rebalance timestamp.
+/// allocations and each share is transferred from the steward, who must sign.
+/// This operation does not update the last rebalance timestamp.
 pub fn execute_dca(env: &Env, portfolio_id: u64) -> Result<(), Error> {
+    if let Some(true) = env.storage().instance().get(&DataKey::EmergencyStop) {
+        return Err(Error::EmergencyStop);
+    }
+
     let mut portfolio = PortfolioRebalancer::load_portfolio(env, portfolio_id)?;
+
+    let steward: Address = env
+        .storage()
+        .persistent()
+        .get(&DataKey::Steward(portfolio_id))
+        .unwrap_or(portfolio.user.clone());
+    steward.require_auth();
 
     let mut config: DCAConfig = match env
         .storage()
@@ -80,18 +92,26 @@ pub fn execute_dca(env: &Env, portfolio_id: u64) -> Result<(), Error> {
         return Err(Error::PortfolioPaused);
     }
 
-    // Assume USDC is represented by an asset address that exists in target allocations.
-    // The DCA amount is split according to target allocation percentages.
-    // For each asset, increase balance by proportional amount.
+    // Split the amount by target allocation, move each share into the contract
+    // and credit the portfolio with exactly what was moved.
     let mut purchased: Map<Address, i128> = Map::new(env);
     for (asset, target_pct) in portfolio.target_allocations.iter() {
-        // amount proportional to target percentage
-        let to_invest = (config.amount * (target_pct as i128)) / (ALLOCATION_DENOMINATOR as i128);
+        let to_invest = config
+            .amount
+            .checked_mul(target_pct as i128)
+            .ok_or(Error::ArithmeticOverflow)?
+            / (ALLOCATION_DENOMINATOR as i128);
         if to_invest > 0 {
+            TokenClient::new(env, &asset).transfer(
+                &steward,
+                &env.current_contract_address(),
+                &to_invest,
+            );
             let current: i128 = portfolio.current_balances.get(asset.clone()).unwrap_or(0);
             portfolio
                 .current_balances
-                .set(asset, current + to_invest);
+                .set(asset.clone(), current + to_invest);
+            purchased.set(asset, to_invest);
         }
     }
 
@@ -118,7 +138,7 @@ pub fn execute_dca(env: &Env, portfolio_id: u64) -> Result<(), Error> {
 
     env.storage()
         .persistent()
-        .set(&DataKey::Portfolio(portfolio_id), &portfolio);
+        .set(&DataKey::PortfolioV2(portfolio_id), &portfolio);
 
     env.storage()
         .persistent()

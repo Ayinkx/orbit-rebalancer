@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import type { Express } from 'express'
 import request from 'supertest'
-import { mkdirSync, existsSync, rmSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Keypair } from '@stellar/stellar-sdk'
@@ -73,7 +73,8 @@ afterAll(() => {
     process.env = envBackup
     if (testDbPath) {
         const dir = join(testDbPath, '..')
-        if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })
+        // Windows may still hold the SQLite file open; the directory is disposable.
+        try { rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
     }
 })
 

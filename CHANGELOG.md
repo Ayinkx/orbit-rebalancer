@@ -1,6 +1,6 @@
 # Changelog
 
-Last verified: 2026-09-29
+Last verified: 2026-12-30
 
 All notable changes to this project will be documented in this file.  
 
@@ -17,7 +17,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 1. **During development**: Use Conventional Commit messages for every commit.
 2. **Before PR**: Select the PR commit type and flag breaking changes in the PR template when applicable.
-3. **PR review**: Commitlint validates PR commit messages in CI.
+3. **PR review**: Reviewers check that commit messages follow the convention; `scripts/check-commit-messages.sh` checks them locally.
 4. **API changes**: The PR template asks for a `CHANGELOG.md` entry when a PR changes an HTTP route, request/response schema, database schema, or CLI/contract signature.
 5. **Release preparation**: release-please opens or updates a release PR after changes merge to `main`.
 
@@ -115,12 +115,44 @@ Release changelog entries are generated into these sections:
 
 ### Cross-references
 
-- **API changes**: Link to [API.md](API.md) for endpoint documentation
+- **API changes**: Link to [docs/API.md](docs/API.md) for endpoint documentation
 - **Setup changes**: Reference [CONTRIBUTING.md](CONTRIBUTING.md) for new requirements
 - **Breaking changes**: Include migration guides in release notes
-- **Security updates**: Follow [security disclosure policy](.github/SECURITY.md) if applicable
+- **Security updates**: Follow [security disclosure policy](SECURITY.md) if applicable
 
 ## [Unreleased]
+
+### Security
+
+- When `JWT_SECRET` is set, requests that change a portfolio, draft or preference must be signed in as its owner. Queue administration routes need an admin key.
+- Updated npm dependencies: `npm audit` reports no known advisories for the root, backend and frontend.
+- Telegram `/pause` and `/resume` work only in the chats listed in `TELEGRAM_ADMIN_CHAT_IDS`.
+
+### Changed
+
+- **Contract:** a volatility trip now refuses only the affected portfolio with `CircuitBreakerTripped` (45). It no longer stops the whole contract.
+- **Contract:** DCA execution checks the owner's authorization and moves the tokens it records.
+- Scheduled jobs use BullMQ job schedulers, and missed runs are recovered at start-up.
+- The Release Please workflow is started by hand.
+
+### Fixed
+
+- The backend and the contracts build and type-check again.
+- The contract event indexer reads events with the current Stellar SDK.
+- The backend test suite no longer writes to the developer's own database.
+- Frontend requests to `/api/v1` and sign-in use the right base address.
+- Build and deploy instructions use the Stellar CLI and the `wasm32v1-none` target. The Soroban SDK no longer builds with the old command.
+
+### Added
+
+- A CI workflow that builds, type-checks, lints and tests the backend, frontend and contracts.
+- `docs/TESTING.md`, and `contracts/Cargo.lock` for repeatable contract builds.
+
+### Removed
+
+- Workflows that merged pull requests without review.
+
+### Earlier unreleased changes
 
 - Commit Reflector quotes and asset freshness together and preserve accepted quote ledgers on cached reads (#2027).
 - Capture a stable quote snapshot per rebalance plan and return zero trades when every asset is within the configured threshold (#2042, #2044).

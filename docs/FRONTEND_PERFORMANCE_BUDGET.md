@@ -1,8 +1,13 @@
 # Frontend Lighthouse performance budget
 
-The `Lighthouse CI` workflow builds the frontend production bundle for each pull request that changes frontend code, the Lighthouse configuration, the workflow itself, or this document. It runs Lighthouse CI against `frontend/dist` and uploads the generated reports as the `lighthouse-report` CI artifact.
+These budgets are checked by hand; no GitHub workflow runs Lighthouse at the moment. To check a change, build the frontend and run Lighthouse CI against `frontend/dist` with the configuration in the repository root:
 
-## Current enforced thresholds
+```bash
+cd frontend && npm run build && cd ..
+npx @lhci/cli@0.15 autorun
+```
+
+## Current thresholds
 
 The source of truth is `.lighthouserc.json`:
 
@@ -16,7 +21,7 @@ The source of truth is `.lighthouserc.json`:
 
 ## Why size budgets use `resource-summary` assertions
 
-Lighthouse 12 removed the native budgets feature (`settings.budgets` / `budgetPath` and the `performance-budget` audit), and this workflow pins `treosh/lighthouse-ci-action@v12`, which bundles `@lhci/cli@0.15` → `lighthouse@12.6.1`. The supported replacement is Lighthouse CI's `resource-summary:<resourceType>:(size|count)` assertion, which is evaluated against the `resource-summary` audit that still ships with Lighthouse.
+Lighthouse 12 removed the native budgets feature (`settings.budgets` / `budgetPath` and the `performance-budget` audit), and `@lhci/cli@0.15` bundles `lighthouse@12.6.1`. The supported replacement is Lighthouse CI's `resource-summary:<resourceType>:(size|count)` assertion, which is evaluated against the `resource-summary` audit that still ships with Lighthouse.
 
 Note the unit difference: `resource-summary` assertions take `maxNumericValue` in **bytes**, while the previous `budget.json` style values were in **KiB**. The byte values are therefore `KiB × 1024` (450 × 1024 = 460800, 650 × 1024 = 665600).
 
@@ -26,10 +31,10 @@ The sizes are measured as transfer size. The Lighthouse CI static server gzips r
 
 Budget changes should be rare and reviewed as product/performance tradeoffs:
 
-1. Run `cd frontend && npm run build` locally and inspect the Lighthouse report from CI or a local LHCI run.
+1. Run `cd frontend && npm run build` locally and inspect the report from a local Lighthouse CI run.
 2. Explain the intentional tradeoff in the pull request body, including which user-facing improvement requires the larger budget.
 3. Update the matching assertion in `.lighthouserc.json` (remember `resource-summary` sizes are in bytes, so KiB × 1024) with the smallest threshold increase that covers the measured change.
 4. Update the table above in the same pull request so reviewers can compare the documented and enforced limits.
 5. Include any follow-up optimization issue in the PR if the increase is temporary.
 
-A pull request that exceeds the configured budget should fail CI until the regression is optimized or the budget change is explicitly reviewed.
+A pull request that exceeds the configured budget should not be merged until the regression is optimized or the budget change is explicitly reviewed.

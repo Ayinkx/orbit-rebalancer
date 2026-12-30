@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { Address, SorobanRpc, scValToNative } from "@stellar/stellar-sdk";
+import { Address, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { databaseService } from "./databaseService.js";
 import { sorobanRpcEndpointPool } from "./stellar.js";
 import { logger } from "../utils/logger.js";
@@ -149,7 +149,7 @@ export class ContractEventIndexerService {
     300000,
   );
   /** Test seam: when set, RPC calls use this server instead of the endpoint pool. */
-  private readonly rpcServer: SorobanRpc.Server | null = null;
+  private readonly rpcServer: rpc.Server | null = null;
 
   private pollingTimer: NodeJS.Timeout | null = null;
   private isSyncing = false;
@@ -384,9 +384,10 @@ export class ContractEventIndexerService {
     await this.syncOnce();
   }
 
-  private async rpcExecute<T>(fn: (server: SorobanRpc.Server) => Promise<T>): Promise<T> {
-    if (this.rpcServer) {
-      return this.rpcCallWithRetry(() => fn(this.rpcServer));
+  private async rpcExecute<T>(fn: (server: rpc.Server) => Promise<T>): Promise<T> {
+    const server = this.rpcServer;
+    if (server) {
+      return this.rpcCallWithRetry(() => fn(server));
     }
     return sorobanRpcEndpointPool.call(fn);
   }
@@ -558,19 +559,19 @@ export class ContractEventIndexerService {
 
             while (pagesRead < this.maxPagesPerSync) {
                 const response = await this.rpcExecute((s) =>
-                    s.getEvents({
-                        cursor,
-                        startLedger,
-                        limit: this.pageLimit,
-                        filters: [{ type: 'contract' }]
-                    })
+                    s.getEvents(
+                        // The RPC accepts either a cursor or a start ledger, never both.
+                        cursor
+                            ? { cursor, limit: this.pageLimit, filters: [{ type: 'contract' }] }
+                            : { startLedger: startLedger ?? 1, limit: this.pageLimit, filters: [{ type: 'contract' }] }
+                    )
                 )
                 pagesRead++
                 latestLedger = response.latestLedger
 
                 if (!response.events.length) break
 
-                const nextCursor = response.events[response.events.length - 1]?.pagingToken
+                const nextCursor = response.events[response.events.length - 1]?.id
                 if (!nextCursor) {
                     throw new Error('INDEXER_CURSOR_MISSING: nonempty event page has no resume token')
                 }
@@ -682,7 +683,7 @@ export class ContractEventIndexerService {
   }
 
   private toIndexedOnChainEvent(
-    event: SorobanRpc.Api.EventResponse,
+    event: rpc.Api.EventResponse,
   ): IndexedOnChainEvent | null {
     const contractId = this.contractIdToString(event.contractId);
     if (!this.isTargetContract(contractId)) return null;
@@ -721,7 +722,8 @@ export class ContractEventIndexerService {
       txHash: event.txHash,
       ledger: event.ledger,
       contractId,
-      pagingToken: event.pagingToken,
+      // The event id doubles as the paging cursor and is unique per event.
+      pagingToken: event.id,
       userAddress: this.extractUserAddress(payload),
     };
   }
@@ -825,9 +827,7 @@ export class ContractEventIndexerService {
 
   private contractAddressHex(): string {
     try {
-      return Address.fromString(this.contractAddress)
-        .toBuffer()
-        .toString("hex");
+      return Buffer.from(Address.fromString(this.contractAddress).toBuffer()).toString("hex");
     } catch {
       return "";
     }

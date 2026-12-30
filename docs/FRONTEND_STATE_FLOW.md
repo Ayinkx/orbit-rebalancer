@@ -413,7 +413,7 @@ Then open the DevTools panel (bottom-right corner) to:
 ## Related Documentation
 
 - [TanStack Query docs](https://tanstack.com/query/latest)
-- [API reference](../API.md) — endpoint details and response schemas
+- [API reference](API.md) — endpoint details and response schemas
 - [Backend state management](../docs/OPERATIONS.md) — queue jobs and database state
 - [Notification system](../docs/NOTIFICATIONS.md) — realtime event subscriptions
 

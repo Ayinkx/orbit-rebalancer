@@ -17,6 +17,7 @@ import { challengeSchema, loginSchema, refreshTokenSchema, logoutSchema, logoutA
 import { ok, fail } from '../utils/apiResponse.js'
 import { getErrorMessage } from '../utils/helpers.js'
 import type { RefreshTokenMetadata } from '../types/index.js'
+import { routeParam } from '../utils/routeParams.js'
 
 function extractMetadata(req: Request): RefreshTokenMetadata {
   return {
@@ -177,7 +178,7 @@ router.post('/challenge', authRateLimiter, (req: Request, res: Response) => {
  *
  * Example (curl):
  *   nonce=$(curl -s -X POST .../auth/challenge -d '{"address":"G..."}' | jq -r .data.nonce)
- *   sig=$(node -e "const {Keypair}=require('@stellar/stellar-sdk'); const kp=Keypair.fromSecret('S...'); console.log(kp.sign(Buffer.from('$nonce')).toString('base64'))")
+ *   sig=$(node -e "const {Keypair}=require('@stellar/stellar-sdk'); const kp=Keypair.fromSecret('S...'); console.log(Buffer.from(kp.sign(Buffer.from('$nonce'))).toString('base64'))")
  *   curl -X POST .../auth/verify -d "{\"address\":\"G...\",\"signature\":\"$sig\"}"
  */
 router.post('/verify', authRateLimiter, async (req: Request, res: Response) => {
@@ -202,7 +203,7 @@ router.post('/verify', authRateLimiter, async (req: Request, res: Response) => {
 router.delete('/sessions/:tokenId', requireJwt, async (req: Request, res: Response) => {
     try {
         const userId = req.user!.address
-        const { tokenId } = req.params
+        const tokenId = routeParam(req, 'tokenId')
         const result = await revokeDeviceSession(userId, tokenId)
         if (!result.success) {
             if (result.reason === 'not_found') return fail(res, 404, 'NOT_FOUND', 'Session not found')

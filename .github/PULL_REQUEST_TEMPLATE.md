@@ -20,7 +20,7 @@ Fixes # (issue)
 If your changes affect any HTTP route, request/response schema, database schema, or CLI/contract signature:
 
 - [ ] **OpenAPI Spec:** Updated `backend/src/openapi/spec.ts` (and exported `backend/openapi.json` via `npm run openapi:export`).
-- [ ] **API Documentation:** Updated `API.md` and/or `docs/API.md` explaining route/schema behavior changes.
+- [ ] **API Documentation:** Updated `docs/API.md` explaining route/schema behavior changes.
 - [ ] **Changelog:** Added a corresponding entry in `CHANGELOG.md` under the `[Unreleased]` section.
 - [ ] **Migration Notes:** Provided instructions for consumers if the change is a breaking or material behavior shift.
 

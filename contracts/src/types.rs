@@ -46,7 +46,6 @@ pub const DEFAULT_REBALANCE_HISTORY_CAPACITY: u32 = 10;
 pub const MAX_PORTFOLIO_STORAGE_BYTES: u32 = 3_072;
 pub const REBALANCE_COOLDOWN_SECONDS: u64 = 3600;
 pub const PRICE_MAX_AGE_SECONDS: u64 = 3600;
-pub const MAX_TIMESTAMP_DRIFT_SECONDS: u64 = 7200;
 /// Renew portfolio entries below one day of remaining lifetime.
 pub const PORTFOLIO_TTL_RENEWAL_THRESHOLD_LEDGERS: u32 = 17_280;
 /// Extend portfolios to thirty days (five seconds per ledger), below Soroban's
@@ -416,6 +415,7 @@ pub struct DCAConfig {
 /// - `Unauthorized` — caller is neither admin nor registered operator
 /// - `NoPendingAdmin` — accept_admin called with no pending nomination
 /// - `InvalidAdminProposal` — proposed admin is the current admin
+/// - `CircuitBreakerTripped` — price moved past the portfolio's circuit breaker threshold
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -470,6 +470,9 @@ pub enum Error {
     InvalidAdminProposal = 43,
     /// Portfolio creation failed because the user reached the maximum allowed portfolios.
     TooManyPortfolios = 44,
+    /// A price moved further from its recent average than the portfolio's
+    /// circuit breaker allows, so this rebalance was refused.
+    CircuitBreakerTripped = 45,
 }
 
 #[contracttype]

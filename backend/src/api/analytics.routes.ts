@@ -9,6 +9,7 @@ import { getErrorObject, getErrorMessage } from '../utils/helpers.js'
 import { ok, fail } from '../utils/apiResponse.js'
 import { validateQuery } from '../middleware/validate.js'
 import { analyticsBenchmarkQuerySchema, analyticsQuerySchema } from './validation.js'
+import { routeParam } from '../utils/routeParams.js'
 
 const STABLECOINS = new Set(['USDC', 'USDT', 'DAI', 'BUSD', 'FRAX', 'TUSD', 'USDN'])
 
@@ -63,7 +64,7 @@ const reflectorService = new ReflectorService()
 
 analyticsRouter.get('/portfolio/:id/analytics', validateQuery(analyticsQuerySchema), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         const from = req.query.from as string | undefined
         const to = req.query.to as string | undefined
         const days = req.query.days as number | undefined
@@ -122,14 +123,14 @@ analyticsRouter.get('/portfolio/:id/analytics', validateQuery(analyticsQuerySche
             meta: { count: snapshots.length }
         })
     } catch (error) {
-        logger.error('Failed to fetch analytics', { error: getErrorObject(error), portfolioId: req.params.id })
+        logger.error('Failed to fetch analytics', { error: getErrorObject(error), portfolioId: routeParam(req, 'id') })
         return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
     }
 })
 
 analyticsRouter.get('/portfolio/:id/performance-summary', async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
 
         if (!portfolioId) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
@@ -144,7 +145,7 @@ analyticsRouter.get('/portfolio/:id/performance-summary', async (req: Request, r
 
         return ok(res, { portfolioId, ...summary })
     } catch (error) {
-        logger.error('Failed to fetch performance summary', { error: getErrorObject(error), portfolioId: req.params.id })
+        logger.error('Failed to fetch performance summary', { error: getErrorObject(error), portfolioId: routeParam(req, 'id') })
         return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
     }
 })
@@ -309,7 +310,7 @@ function calculateRiskScore(
 
 analyticsRouter.get('/portfolio/:id/risk-diagnostics', async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
         }
@@ -334,14 +335,14 @@ analyticsRouter.get('/portfolio/:id/risk-diagnostics', async (req: Request, res:
 
         return ok(res, { riskHeatmap })
     } catch (error) {
-        logger.error('[ERROR] Get portfolio risk diagnostics failed', { error: getErrorObject(error), portfolioId: req.params.id })
+        logger.error('[ERROR] Get portfolio risk diagnostics failed', { error: getErrorObject(error), portfolioId: routeParam(req, 'id') })
         return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
     }
 })
 
 analyticsRouter.get('/portfolio/:id/risk-score', async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
         }
@@ -368,14 +369,14 @@ analyticsRouter.get('/portfolio/:id/risk-score', async (req: Request, res: Respo
 
         return ok(res, data)
     } catch (error) {
-        logger.error('Failed to calculate risk score', { error: getErrorObject(error), portfolioId: req.params.id })
+        logger.error('Failed to calculate risk score', { error: getErrorObject(error), portfolioId: routeParam(req, 'id') })
         return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
     }
 })
 
 analyticsRouter.get('/portfolio/:id/benchmark', validateQuery(analyticsBenchmarkQuerySchema), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         const from = req.query.from as string
         const to = req.query.to as string
 
@@ -436,7 +437,7 @@ analyticsRouter.get('/portfolio/:id/benchmark', validateQuery(analyticsBenchmark
 
         return ok(res, { benchmarks })
     } catch (error) {
-        logger.error('[ERROR] Get portfolio benchmark failed', { error: getErrorObject(error), portfolioId: req.params.id })
+        logger.error('[ERROR] Get portfolio benchmark failed', { error: getErrorObject(error), portfolioId: routeParam(req, 'id') })
         return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
     }
 })

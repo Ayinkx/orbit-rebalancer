@@ -111,20 +111,20 @@ check_rust() {
     local cargo_version
     cargo_version="$(cargo --version)"
 
-    if ! rustup target list --installed | grep -qx "wasm32-unknown-unknown"; then
-        run_step "Installing Rust wasm32-unknown-unknown target" rustup target add wasm32-unknown-unknown
+    if ! rustup target list --installed | grep -qx "wasm32v1-none"; then
+        run_step "Installing Rust wasm32v1-none target" rustup target add wasm32v1-none
     fi
 
     print_status "Rust toolchain detected (${rustc_version}; ${cargo_version})"
 }
 
-# Check Soroban CLI.
-check_soroban() {
-    require_command "soroban" "Install it with: cargo install --locked soroban-cli"
+# Check Stellar CLI.
+check_stellar_cli() {
+    require_command "stellar" "Install it with: cargo install --locked stellar-cli"
 
-    local soroban_version
-    soroban_version="$(soroban --version)"
-    print_status "Soroban CLI detected (${soroban_version})"
+    local cli_version
+    cli_version="$(stellar --version)"
+    print_status "Stellar CLI detected (${cli_version})"
 }
 
 # Install dependencies.
@@ -177,7 +177,7 @@ main() {
 
     check_node
     check_rust
-    check_soroban
+    check_stellar_cli
     install_deps
     setup_env
     create_dirs

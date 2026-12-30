@@ -51,6 +51,10 @@ vi.mock('../hooks/mutations/usePortfolioMutations', () => ({
     mutateAsync: mockMutateAsync,
     isPending: mockIsPending,
   }),
+  useImportPortfolioMutation: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
 }))
 
 vi.mock('../hooks/queries/useAssetsQuery', () => ({
@@ -97,7 +101,9 @@ describe('PortfolioSetup suggestions integration', () => {
       screen.getByText(/reduce concentration risk/i),
     ).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: /^apply$/i }))
+    fireEvent.click(
+      screen.getByRole('button', { name: /apply reduce concentration risk/i }),
+    )
 
     const allocationSection = screen
       .getByRole('heading', { name: /asset allocations/i })

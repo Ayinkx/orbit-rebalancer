@@ -6,6 +6,7 @@ import { validateRequest, validateQuery } from '../middleware/validate.js'
 import { contractEventIndexerService } from '../services/contractEventIndexer.js'
 import { rebalanceHistoryService, riskManagementService } from '../services/serviceContainer.js'
 import { idempotencyMiddleware } from '../middleware/idempotency.js'
+import { requireBodyPortfolioOwner } from '../middleware/requireOwner.js'
 import { requireAdmin } from '../middleware/auth.js'
 import { adminRateLimiter } from '../middleware/rateLimit.js'
 import { autoRebalancer } from '../services/runtimeServices.js'
@@ -14,6 +15,7 @@ import { StellarService } from '../services/stellar.js'
 import { ReflectorService } from '../services/reflector.js'
 import { portfolioStorage } from '../services/portfolioStorage.js'
 import { buildReadinessReport } from '../monitoring/readiness.js'
+import { routeParam } from '../utils/routeParams.js'
 
 
 export const rebalancingRouter = Router()
@@ -94,7 +96,7 @@ rebalancingRouter.get('/rebalance/history', validateQuery(rebalanceHistoryQueryS
 })
 
 // Record new rebalance event
-rebalancingRouter.post('/rebalance/history', idempotencyMiddleware, validateRequest(recordRebalanceEventSchema), async (req: Request, res: Response) => {
+rebalancingRouter.post('/rebalance/history', requireBodyPortfolioOwner('You can only record history for your own portfolio'), idempotencyMiddleware, validateRequest(recordRebalanceEventSchema), async (req: Request, res: Response) => {
     try {
         const eventData = req.body
 
@@ -131,7 +133,7 @@ rebalancingRouter.post('/rebalance/history/sync-onchain', requireAdmin, async (r
 
 rebalancingRouter.get('/rebalance/summary/:portfolioId', async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.portfolioId
+        const portfolioId = routeParam(req, 'portfolioId')
         if (!portfolioId) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
         }
@@ -284,7 +286,7 @@ rebalancingRouter.get('/rebalance/summary/:portfolioId', async (req: Request, re
     } catch (error) {
         logger.error('[ERROR] Rebalance summary failed', { 
             error: getErrorObject(error),
-            portfolioId: req.params.portfolioId 
+            portfolioId: routeParam(req, 'portfolioId') 
         })
         return fail(res, 500, 'INTERNAL_ERROR', 'Failed to fetch rebalance summary')
     }
@@ -383,7 +385,7 @@ rebalancingRouter.post('/auto-rebalancer/dry-run/:portfolioId', requireAdmin, ad
             return fail(res, 500, 'INTERNAL_ERROR', 'Auto-rebalancer not initialized')
         }
 
-        const portfolioId = req.params.portfolioId
+        const portfolioId = routeParam(req, 'portfolioId')
         if (!portfolioId) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
         }
@@ -394,7 +396,7 @@ rebalancingRouter.post('/auto-rebalancer/dry-run/:portfolioId', requireAdmin, ad
         const message = getErrorMessage(error)
         const normalized = message.toLowerCase()
         logger.error('[ERROR] Auto-rebalancer dry-run failed', {
-            portfolioId: req.params.portfolioId,
+            portfolioId: routeParam(req, 'portfolioId'),
             error: getErrorObject(error)
         })
 

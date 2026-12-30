@@ -18,7 +18,7 @@ import { getPortfolioCheckWorkerStatus } from '../queue/workers/portfolioCheckWo
 import { getRebalanceWorkerStatus } from '../queue/workers/rebalanceWorker.js'
 import { getAnalyticsSnapshotWorkerStatus } from '../queue/workers/analyticsSnapshotWorker.js'
 import { getPortfolioExportWorkerStatus } from '../queue/workers/portfolioExportWorker.js'
-import { getQueueByName } from '../queue/queues.js'
+import { getDLQQueue, getQueueByName, QUEUE_NAMES } from '../queue/queues.js'
 import { getWorkerHealthSummary, getAllPersistedWorkerStatuses } from '../queue/workers/workerHeartbeat.js'
 import { REBALANCE_STRATEGIES } from '../services/rebalancingStrategyService.js'
 import { logger } from '../utils/logger.js'
@@ -33,6 +33,7 @@ import { getAnomalySummary } from '../monitoring/anomalyTracker.js'
 import { buildReadinessReport } from '../monitoring/readiness.js'
 import { isRedisAvailable } from '../queue/connection.js'
 import { databaseService } from '../services/databaseService.js'
+import { routeParam } from '../utils/routeParams.js'
 
 export const opsRouter = Router()
 
@@ -40,6 +41,11 @@ const stellarService = new StellarService()
 const reflectorService = new ReflectorService()
 const featureFlags = getFeatureFlags()
 const publicFeatureFlags = getPublicFeatureFlags()
+
+/** Looks up a queue that processes work, which excludes the dead-letter queue. */
+function getWorkQueue(name: string) {
+    return name === QUEUE_NAMES.DLQ ? null : getQueueByName(name)
+}
 
 
 opsRouter.get('/health', async (_req: Request, res: Response) => {
@@ -220,7 +226,7 @@ opsRouter.get('/indexer/cursor', (_req: Request, res: Response) => {
 
 opsRouter.get('/jobs/:id', async (req: Request, res: Response) => {
     try {
-        const jobId = req.params.id
+        const jobId = routeParam(req, 'id')
         if (!jobId) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Job ID is required')
         }
@@ -327,30 +333,27 @@ opsRouter.get('/workers/status', async (_req: Request, res: Response) => {
     }
 })
 
-opsRouter.get('/queue/failed', async (req: Request, res: Response) => {
+// ================================
+// QUEUE ADMINISTRATION ROUTES
+// ================================
+// These expose job payloads and can re-run or stop work, so they are admin-only.
+
+opsRouter.get('/queue/failed', requireAdmin, async (req: Request, res: Response) => {
     try {
         const limit = Math.min(parseInt(req.query.limit as string) || 20, 100)
         const failedJobs = await getFailedJobs(limit)
-        return ok(res, failedJobs)
         return ok(res, failedJobs)
     } catch (error) {
         return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
     }
 })
 
-opsRouter.post('/queue/failed/:jobId/retry', async (req: Request, res: Response) => {
+opsRouter.post('/queue/failed/:jobId/retry', requireAdmin, async (req: Request, res: Response) => {
     try {
-        const { jobId } = req.params
-        const { queue: queueName } = req.body
+        const jobId = routeParam(req, 'jobId')
+        const queueName = String(req.body?.queue ?? '')
 
-        const queueMap: Record<string, any> = {
-            [QUEUE_NAMES.PORTFOLIO_CHECK]: getPortfolioCheckQueue(),
-            [QUEUE_NAMES.REBALANCE]: getRebalanceQueue(),
-            [QUEUE_NAMES.ANALYTICS_SNAPSHOT]: getAnalyticsSnapshotQueue(),
-            [QUEUE_NAMES.PORTFOLIO_EXPORT]: getPortfolioExportQueue(),
-        }
-
-        const queue = queueMap[queueName]
+        const queue = getWorkQueue(queueName)
         if (!queue) {
             return fail(res, 400, 'INVALID_QUEUE', 'Invalid queue name')
         }
@@ -371,7 +374,7 @@ opsRouter.post('/queue/failed/:jobId/retry', async (req: Request, res: Response)
  * GET /api/queue/dlq
  * Lists all jobs that have exhausted their retries and were moved to the DLQ.
  */
-opsRouter.get('/queue/dlq', async (req: Request, res: Response) => {
+opsRouter.get('/queue/dlq', requireAdmin, async (_req: Request, res: Response) => {
     try {
         const dlq = getDLQQueue()
         if (!dlq) {
@@ -379,7 +382,7 @@ opsRouter.get('/queue/dlq', async (req: Request, res: Response) => {
         }
 
         const jobs = await dlq.getJobs(['waiting', 'active', 'completed', 'failed'])
-        const payload = jobs.map(job => ({
+        const payload = jobs.map((job) => ({
             jobId: job?.id,
             ...job?.data
         }))
@@ -397,9 +400,9 @@ opsRouter.get('/queue/dlq', async (req: Request, res: Response) => {
  * POST /api/queue/dlq/:jobId/replay
  * Re-enqueues a dead-lettered job back into its original operational queue.
  */
-opsRouter.post('/queue/dlq/:jobId/replay', async (req: Request, res: Response) => {
+opsRouter.post('/queue/dlq/:jobId/replay', requireAdmin, async (req: Request, res: Response) => {
     try {
-        const { jobId } = req.params
+        const jobId = routeParam(req, 'jobId')
         const dlq = getDLQQueue()
         if (!dlq) {
             return fail(res, 503, 'SERVICE_UNAVAILABLE', 'DLQ unavailable')
@@ -412,13 +415,7 @@ opsRouter.post('/queue/dlq/:jobId/replay', async (req: Request, res: Response) =
 
         const { originalQueue, payload } = job.data
 
-        const queueMap: Record<string, any> = {
-            [QUEUE_NAMES.PORTFOLIO_CHECK]: getPortfolioCheckQueue(),
-            [QUEUE_NAMES.REBALANCE]: getRebalanceQueue(),
-            [QUEUE_NAMES.ANALYTICS_SNAPSHOT]: getAnalyticsSnapshotQueue(),
-        }
-
-        const targetQueue = queueMap[originalQueue]
+        const targetQueue = getWorkQueue(originalQueue)
         if (!targetQueue) {
             return fail(res, 400, 'INVALID_QUEUE', `Original queue ${originalQueue} is not supported for replay`)
         }
@@ -439,9 +436,9 @@ opsRouter.post('/queue/dlq/:jobId/replay', async (req: Request, res: Response) =
     }
 })
 
-opsRouter.post('/queue/:queueName/pause', async (req: Request, res: Response) => {
+opsRouter.post('/queue/:queueName/pause', requireAdmin, async (req: Request, res: Response) => {
     try {
-        const { queueName } = req.params
+        const queueName = routeParam(req, 'queueName')
         const queue = getQueueByName(queueName)
 
         if (!queue) {
@@ -451,78 +448,6 @@ opsRouter.post('/queue/:queueName/pause', async (req: Request, res: Response) =>
         await queue.pause()
 
         return ok(res, { message: `Queue ${queueName} paused` })
-    } catch (error) {
-        return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
-    }
-})
-
-/**
- * GET /api/queue/dlq
- * Lists all jobs that have exhausted their retries and were moved to the DLQ.
- */
-opsRouter.get('/queue/dlq', async (req: Request, res: Response) => {
-    try {
-        const dlq = getDLQQueue()
-        if (!dlq) {
-            return fail(res, 503, 'SERVICE_UNAVAILABLE', 'DLQ unavailable')
-        }
-
-        const jobs = await dlq.getJobs(['waiting', 'active', 'completed', 'failed'])
-        const payload = jobs.map(job => ({
-            jobId: job?.id,
-            ...job?.data
-        }))
-
-        return ok(res, {
-            total: payload.length,
-            jobs: payload
-        })
-    } catch (error) {
-        return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
-    }
-})
-
-/**
- * POST /api/queue/dlq/:jobId/replay
- * Re-enqueues a dead-lettered job back into its original operational queue.
- */
-opsRouter.post('/queue/dlq/:jobId/replay', async (req: Request, res: Response) => {
-    try {
-        const { jobId } = req.params
-        const dlq = getDLQQueue()
-        if (!dlq) {
-            return fail(res, 503, 'SERVICE_UNAVAILABLE', 'DLQ unavailable')
-        }
-
-        const job = await dlq.getJob(jobId)
-        if (!job) {
-            return fail(res, 404, 'JOB_NOT_FOUND', 'Dead letter job not found')
-        }
-
-        const { originalQueue, payload } = job.data
-
-        const queueMap: Record<string, any> = {
-            [QUEUE_NAMES.PORTFOLIO_CHECK]: getPortfolioCheckQueue(),
-            [QUEUE_NAMES.REBALANCE]: getRebalanceQueue(),
-            [QUEUE_NAMES.ANALYTICS_SNAPSHOT]: getAnalyticsSnapshotQueue(),
-        }
-
-        const targetQueue = queueMap[originalQueue]
-        if (!targetQueue) {
-            return fail(res, 400, 'INVALID_QUEUE', `Original queue ${originalQueue} is not supported for replay`)
-        }
-
-        await targetQueue.add(`replay-${jobId}`, payload, {
-            removeOnComplete: true,
-        })
-
-        await job.remove()
-
-        return ok(res, {
-            message: 'Job successfully replayed to original queue',
-            jobId,
-            targetQueue: originalQueue
-        })
     } catch (error) {
         return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
     }
@@ -609,7 +534,7 @@ opsRouter.post('/credentials/refresh', requireAdmin, async (_req: Request, res: 
 
 opsRouter.get('/risk/metrics/:portfolioId', async (req: Request, res: Response) => {
     try {
-        const { portfolioId } = req.params
+        const portfolioId = routeParam(req, 'portfolioId')
 
         logger.info('Calculating risk metrics for portfolio', { portfolioId })
 
@@ -642,7 +567,7 @@ opsRouter.get('/risk/metrics/:portfolioId', async (req: Request, res: Response) 
 
 opsRouter.get('/risk/check/:portfolioId', async (req: Request, res: Response) => {
     try {
-        const { portfolioId } = req.params
+        const portfolioId = routeParam(req, 'portfolioId')
 
         logger.info('Checking risk conditions for portfolio', { portfolioId })
 
@@ -663,7 +588,7 @@ opsRouter.get('/risk/check/:portfolioId', async (req: Request, res: Response) =>
 
 opsRouter.post('/circuit-breaker/:portfolioId/reset', requireAdmin, async (req: Request, res: Response) => {
     try {
-        const { portfolioId } = req.params
+        const portfolioId = routeParam(req, 'portfolioId')
         if (!portfolioId) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID is required')
         }
@@ -745,7 +670,7 @@ opsRouter.post('/circuit-breaker/reset', requireAdmin, async (req: Request, res:
 
 opsRouter.post('/rebalance-lock/:portfolioId/force-release', requireAdmin, async (req: Request, res: Response) => {
     try {
-        const { portfolioId } = req.params
+        const portfolioId = routeParam(req, 'portfolioId')
         if (!portfolioId) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID is required')
         }
@@ -944,7 +869,7 @@ opsRouter.get('/prices/enhanced', async (req: Request, res: Response) => {
 
 opsRouter.get('/market/:asset/details', async (req: Request, res: Response) => {
     try {
-        const asset = req.params.asset.toUpperCase()
+        const asset = routeParam(req, 'asset').toUpperCase()
         const marketData = await reflectorService.getDetailedMarketData(asset)
 
         return ok(res, marketData)
@@ -956,7 +881,7 @@ opsRouter.get('/market/:asset/details', async (req: Request, res: Response) => {
 
 opsRouter.get('/market/:asset/chart', async (req: Request, res: Response) => {
     try {
-        const asset = req.params.asset.toUpperCase()
+        const asset = routeParam(req, 'asset').toUpperCase()
         const days = parseInt(req.query.days as string) || 7
 
         const history = await reflectorService.getPriceHistory(asset, days)

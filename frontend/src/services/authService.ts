@@ -1,3 +1,5 @@
+import { getApiBaseUrl } from '../config/apiBaseUrl'
+
 /**
  * Auth uses the versionless `/api/auth/*` namespace (see backend `mountApiRoutes`).
  * Paths should stay aligned with `API_CONFIG.ENDPOINTS.AUTH_*` in `config/api.ts`
@@ -8,19 +10,6 @@ const STORAGE_KEY_REFRESH = 'auth_refresh_token'
 const STORAGE_KEY_EXPIRES = 'auth_expires_at'
 const AUTH_SESSION_EXPIRED_EVENT = 'stellar-auth-session-expired'
 const AUTH_SESSION_RESTORED_EVENT = 'stellar-auth-session-restored'
-
-const getBaseUrl = (): string => {
-    const viteEnv = (import.meta as any).env
-    if (viteEnv?.VITE_API_URL) return viteEnv.VITE_API_URL
-    if (typeof window !== 'undefined') {
-        const hostname = window.location.hostname
-        if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.startsWith('192.168.')) {
-            return 'http://localhost:3001'
-        }
-        return 'https://stellar-portfolio-rebalancer.onrender.com'
-    }
-    return viteEnv?.PROD ? 'https://stellar-portfolio-rebalancer.onrender.com' : 'http://localhost:3001'
-}
 
 export interface AuthTokens {
     accessToken: string
@@ -131,7 +120,7 @@ export function isAuthenticated(): boolean {
 }
 
 export async function login(address: string): Promise<AuthTokens | null> {
-    const baseUrl = getBaseUrl()
+    const baseUrl = getApiBaseUrl()
     const res = await fetch(`${baseUrl}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -161,7 +150,7 @@ export async function login(address: string): Promise<AuthTokens | null> {
 export async function refresh(): Promise<boolean> {
     const refreshToken = getRefreshToken()
     if (!refreshToken) return false
-    const baseUrl = getBaseUrl()
+    const baseUrl = getApiBaseUrl()
     const res = await fetch(`${baseUrl}/api/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -191,7 +180,7 @@ export async function refresh(): Promise<boolean> {
 }
 
 export async function logout(address: string | null): Promise<void> {
-    const baseUrl = getBaseUrl()
+    const baseUrl = getApiBaseUrl()
     const refreshToken = getRefreshToken()
     try {
         if (refreshToken) {

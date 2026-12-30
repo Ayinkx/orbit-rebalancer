@@ -1,0 +1,176 @@
+name: CI
+
+# Builds, type-checks, lints and tests every part of the repository.
+# These jobs have no path filters, so they can be made required checks.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  repo-checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - name: Validate configuration files
+        run: |
+          npm run validate:env-examples
+          npm run validate:compose-resources
+          npm run validate:funding
+          npm run validate:release-verification
+          npm run validate:env-ref
+          npm run validate:renovate
+      - name: Test the repository scripts
+        run: node --test scripts/*.test.mjs
+
+  backend-build:
+    name: Backend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: Type-check and build
+        run: npm run build
+      - name: Check that the OpenAPI file and API docs are current
+        run: |
+          npm run spec:check
+          npm run api:validate
+
+  backend-tests:
+    name: Backend tests (${{ matrix.shard }} of 4)
+    runs-on: ubuntu-latest
+    strategy:
+      # Let every part finish so one failure never hides another.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: Provide a Redis server for the queue tests
+        # The tests start their own server, so the one the package starts is stopped.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq redis-server
+          sudo systemctl stop redis-server
+          echo "REDISMS_SYSTEM_BINARY=$(command -v redis-server)" >> "$GITHUB_ENV"
+      - name: Run tests
+        run: npx vitest run --coverage --reporter=default --reporter=blob --shard=${{ matrix.shard }}/4
+      - name: Upload the coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-blob-report-${{ matrix.shard }}
+          path: backend/.vitest-reports/*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  backend-coverage:
+    name: Backend coverage
+    needs: backend-tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          path: backend/.vitest-reports
+          pattern: backend-blob-report-*
+          merge-multiple: true
+      - name: Merge the reports and enforce the coverage thresholds
+        run: npm run test:merge-coverage
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: |
+          npm run lint
+          npm run lint:i18n
+      - name: Type-check and build
+        run: npm run build
+      - name: Run tests
+        run: npm run test:unit
+
+  contracts:
+    name: Contracts
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add wasm32v1-none
+      - uses: stellar/stellar-cli@v30.1.0
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            contracts/target
+          key: contracts-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'contracts/Cargo.lock') }}
+          restore-keys: contracts-${{ runner.os }}-
+      - name: Run tests
+        run: cargo test --locked --features integration
+      - name: Build the release WASM
+        run: stellar contract build --locked
+      - name: Check the WASM size
+        run: |
+          size=$(wc -c < target/wasm32v1-none/release/portfolio_rebalancer.wasm)
+          baseline=$(sed -n 's/^BASELINE=//p' wasm-size-baseline.txt)
+          limit=$((baseline * 110 / 100))
+          echo "WASM size: $size bytes (baseline $baseline, limit $limit)"
+          if [ "$size" -gt "$limit" ]; then
+            echo "::error::The contract WASM grew past the limit. See contracts/wasm-size-baseline.txt."
+            exit 1
+          fi
