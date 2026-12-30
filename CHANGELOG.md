@@ -120,6 +120,26 @@ Release changelog entries are generated into these sections:
 - **Breaking changes**: Include migration guides in release notes
 - **Security updates**: Follow [security disclosure policy](.github/SECURITY.md) if applicable
 
+## [1.4.0](https://github.com/Ayinkx/orbit-rebalancer/compare/orbit-rebalancer-v1.3.0...orbit-rebalancer-v1.4.0) (2026-12-30)
+
+
+### Features
+
+* **frontend:** add typecheck script and run it as part of build ([#34](https://github.com/Ayinkx/orbit-rebalancer/issues/34)) ([df53b7b](https://github.com/Ayinkx/orbit-rebalancer/commit/df53b7b3682da8d97cd4f1bde3942d2a6f6de9d5))
+* **frontend:** add typecheck script and run it as part of build ([#34](https://github.com/Ayinkx/orbit-rebalancer/issues/34)) ([d58912d](https://github.com/Ayinkx/orbit-rebalancer/commit/d58912d7960ba850985f0e88903a1be2c730e614))
+
+
+### Bug Fixes
+
+* **frontend:** Keep a cancelled network switch ignored on later polls ([14899a2](https://github.com/Ayinkx/orbit-rebalancer/commit/14899a2541d34fc6459696c6a5e9da5aefc59060))
+* **frontend:** Keep a cancelled network switch ignored on later polls ([5d11e2e](https://github.com/Ayinkx/orbit-rebalancer/commit/5d11e2e9b67632520f27986c450df45ea5e634ab)), closes [#14](https://github.com/Ayinkx/orbit-rebalancer/issues/14)
+* **frontend:** Keep the whole value redacted for colon-delimited keys ([1f534fb](https://github.com/Ayinkx/orbit-rebalancer/commit/1f534fb1e958930407f0569013cf1b38e65835bd)), closes [#1](https://github.com/Ayinkx/orbit-rebalancer/issues/1)
+* **frontend:** Redact plain token keys in observability text ([0604d7c](https://github.com/Ayinkx/orbit-rebalancer/commit/0604d7c81326a0059339afc0fa3e5a01b87b50de))
+* **frontend:** Redact plain token keys in observability text ([266871d](https://github.com/Ayinkx/orbit-rebalancer/commit/266871d8ce826e49b6db36bc854283314dfd6950)), closes [#1](https://github.com/Ayinkx/orbit-rebalancer/issues/1)
+* **frontend:** remove stale tsconfig exclude for deleted component ([#51](https://github.com/Ayinkx/orbit-rebalancer/issues/51)) ([1e60d05](https://github.com/Ayinkx/orbit-rebalancer/commit/1e60d05d3082984adb062a97ff03fee10e363008))
+* **frontend:** show an empty state when a connected wallet has no portfolios ([8e595dc](https://github.com/Ayinkx/orbit-rebalancer/commit/8e595dcef4a47ad641e598058ee5b156c58b1d78))
+* **frontend:** show an empty state when a connected wallet has no portfolios ([678d1e3](https://github.com/Ayinkx/orbit-rebalancer/commit/678d1e3ade89bf70ff7b5c30b2c1832148c33bcf)), closes [#16](https://github.com/Ayinkx/orbit-rebalancer/issues/16)
+
 ## [Unreleased]
 
 - Commit Reflector quotes and asset freshness together and preserve accepted quote ledgers on cached reads (#2027).
