@@ -667,10 +667,11 @@ For detailed, step-by-step procedures to handle incident response, outages, cont
 
 ## Circuit-breaker manual-reset runbook
 
-There are two independent circuit-breaker layers. Diagnose and clear both before resuming production rebalancing:
+There are two independent circuit-breaker layers, plus a contract-wide stop that only the admin controls. Check all three before resuming production rebalancing:
 
 - **Backend (`RiskManagementService`):** an in-memory, per-asset breaker trips when the tick-over-tick price move is greater than 20%. Any active entry blocks backend risk checks globally, reports `CIRCUIT_BREAKER_ACTIVE`, and lazily clears after the five-minute `CIRCUIT_BREAKER_COOLDOWN`.
-- **Soroban contract:** `check_volatility` uses each portfolio's `CircuitBreakerConfig` (default: 100 bps / 1% over a one-hour window). A trip sets the contract-wide `EmergencyStop` flag and returns `Error::EmergencyStop`. This state is on-chain and does **not** auto-recover; only the contract admin can clear it with `set_emergency_stop(false)`.
+- **Soroban contract:** `check_volatility` uses each portfolio's `CircuitBreakerConfig` (default: 100 bps / 1% over a one-hour window). A trip refuses that one rebalance with `Error::CircuitBreakerTripped`. Nothing is stored and other portfolios are not affected, so there is nothing to reset: the next attempt succeeds once the price is back within the portfolio's limit.
+- **Contract-wide stop:** `set_emergency_stop(true)` blocks state-changing calls with `Error::EmergencyStop` until the admin clears it with `set_emergency_stop(false)`. No circuit breaker sets it.
 
 ### 1. Diagnose
 
@@ -687,25 +688,25 @@ Treat a breaker as active when the status map contains the affected key with `is
 Check the on-chain guard as well. `get_config_view` includes `emergency_stop`, and `get_contract_pause_reason` identifies the pause reason:
 
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID> \
   --source <STELLAR_ADMIN_IDENTITY> \
   --network <STELLAR_NETWORK> \
   -- get_config_view --portfolio_id <PORTFOLIO_ID>
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID> \
   --source <STELLAR_ADMIN_IDENTITY> \
   --network <STELLAR_NETWORK> \
   -- get_contract_pause_reason
 ```
 
-`emergency_stop: true`, `PauseReason::VolatilityCircuitBreaker`, or transaction failures with `Error::EmergencyStop` means the contract reset is required even if the backend status is clear.
+`emergency_stop: true`, or transaction failures with `Error::EmergencyStop`, means the contract reset in step 4 is required even if the backend status is clear. Failures with `Error::CircuitBreakerTripped` need no reset.
 
 ### 2. Decide whether to reset
 
 Before running any incident procedure, validate the safe-pause and reconciliation inputs (pause reason, portfolio or breaker id, evidence destination); abort with a clear error if any are missing or malformed, and never log secret material (SPR-2026-288).
 
-Wait for automatic backend recovery when its cooldown is close to expiry and the price feed and market have stabilised. Do not reset while the underlying move, stale oracle data, or correlation anomaly is continuing; it will retrigger immediately. A manual reset is appropriate for a confirmed false-positive feed tick, a resolved incident that requires immediate service restoration, or a backend breaker whose cooldown has not yet elapsed. The Soroban emergency stop always requires an explicit admin reset; it has no timer-based recovery.
+Wait for automatic backend recovery when its cooldown is close to expiry and the price feed and market have stabilised. Do not reset while the underlying move, stale oracle data, or correlation anomaly is continuing; it will retrigger immediately. A manual reset is appropriate for a confirmed false-positive feed tick, a resolved incident that requires immediate service restoration, or a backend breaker whose cooldown has not yet elapsed. The contract-wide emergency stop always requires an explicit admin reset; it has no timer-based recovery.
 
 Before resetting, record the incident, affected asset/portfolio, trigger reason, and current oracle/market checks. Keep automatic rebalancing paused through the reset if an incident is still active.
 
@@ -728,12 +729,12 @@ curl -sS -X POST "https://<API_HOST>/api/v1/circuit-breaker/BTC/reset" \
 
 A successful response is `200` with `data.reset: true`, the `portfolioId` route value, and `resetTargets` containing the key that was cleared. The endpoint also removes `riskPausedUntil` for a matching backend portfolio record. For a multi-instance deployment, repeat the request on every instance because backend breaker state is process-local.
 
-### 4. Reset the Soroban contract guard (when active)
+### 4. Clear the contract-wide emergency stop (when active)
 
 After confirming the oracle and market are safe, the configured contract admin must submit this state-changing call:
 
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID> \
   --source <STELLAR_ADMIN_IDENTITY> \
   --network <STELLAR_NETWORK> \

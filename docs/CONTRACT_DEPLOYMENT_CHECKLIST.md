@@ -40,11 +40,11 @@ After deployment, the workflow exports the deployed contract ID into these value
 ## Prerequisites (All Environments)
 
 - [ ] Rust toolchain installed: `rustup default stable`
-- [ ] WASM target added: `rustup target add wasm32-unknown-unknown`
-- [ ] Soroban CLI installed: `cargo install --locked soroban-cli`
+- [ ] WASM target added: `rustup target add wasm32v1-none`
+- [ ] Stellar CLI installed: `cargo install --locked stellar-cli`
 - [ ] Contract source code reviewed and tested
 - [ ] All tests passing: `cd contracts && cargo test --features testutils`
-- [ ] Contract builds without warnings: `cargo build --target wasm32-unknown-unknown --release`
+- [ ] Contract builds without warnings: `stellar contract build`
 
 ---
 
@@ -56,15 +56,15 @@ Use this for development and testing on a local Soroban instance.
 
 - [ ] Start local Soroban network:
   ```bash
-  soroban network start local
+  stellar network start local
   ```
 - [ ] Create local deployer identity:
   ```bash
-  soroban keys generate deployer
+  stellar keys generate deployer
   ```
 - [ ] Verify identity created:
   ```bash
-  soroban keys address deployer
+  stellar keys address deployer
   # Output: G...
   ```
 
@@ -77,15 +77,15 @@ Use this for development and testing on a local Soroban instance.
   ```
 - [ ] Verify WASM artifact exists:
   ```bash
-  ls -lh target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm
+  ls -lh target/wasm32v1-none/release/portfolio_rebalancer.wasm
   ```
 
 ### Deploy
 
 - [ ] Deploy to local network:
   ```bash
-  soroban contract deploy \
-    --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+  stellar contract deploy \
+    --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
     --source deployer \
     --network local
   ```
@@ -99,7 +99,7 @@ Use this for development and testing on a local Soroban instance.
 
 - [ ] Get deployer address:
   ```bash
-  export ADMIN_ADDRESS=$(soroban keys address deployer)
+  export ADMIN_ADDRESS=$(stellar keys address deployer)
   ```
 - [ ] Deploy Reflector contract (or use existing):
   ```bash
@@ -107,7 +107,7 @@ Use this for development and testing on a local Soroban instance.
   ```
 - [ ] Initialize contract:
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $CONTRACT_ID \
     --source deployer \
     --network local \
@@ -117,7 +117,7 @@ Use this for development and testing on a local Soroban instance.
   ```
 - [ ] Verify initialization:
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $CONTRACT_ID \
     --source deployer \
     --network local \
@@ -161,7 +161,7 @@ Use this for development and testing on a local Soroban instance.
   ```
 - [ ] Verify portfolio created on-chain:
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $CONTRACT_ID \
     --source deployer \
     --network local \
@@ -179,17 +179,17 @@ Use this for testing with real Stellar testnet infrastructure.
 
 - [ ] Testnet deployer identity created:
   ```bash
-  soroban keys generate deployer
+  stellar keys generate deployer
   ```
 - [ ] Deployer funded via Friendbot:
   ```bash
-  DEPLOYER_ADDRESS=$(soroban keys address deployer)
+  DEPLOYER_ADDRESS=$(stellar keys address deployer)
   # Visit: https://laboratory.stellar.org/#account-creator?network=test
   # Or use: curl "https://friendbot.stellar.org?addr=$DEPLOYER_ADDRESS"
   ```
 - [ ] Verify funding:
   ```bash
-  soroban keys address deployer
+  stellar keys address deployer
   # Check balance at: https://stellar.expert/explorer/testnet/account/$DEPLOYER_ADDRESS
   ```
 
@@ -197,13 +197,13 @@ Use this for testing with real Stellar testnet infrastructure.
 
 - [ ] Add testnet network profile:
   ```bash
-  soroban network add testnet \
+  stellar network add testnet \
     --rpc-url https://soroban-testnet.stellar.org \
     --network-passphrase "Test SDF Network ; September 2015"
   ```
 - [ ] Verify network added:
   ```bash
-  soroban network ls
+  stellar network ls
   # Should show: testnet
   ```
 
@@ -220,7 +220,7 @@ Use this for testing with real Stellar testnet infrastructure.
   ```
 - [ ] Verify WASM size:
   ```bash
-  ls -lh target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm
+  ls -lh target/wasm32v1-none/release/portfolio_rebalancer.wasm
   # Should be < 256 KB
   ```
 
@@ -228,8 +228,8 @@ Use this for testing with real Stellar testnet infrastructure.
 
 - [ ] Deploy to testnet:
   ```bash
-  soroban contract deploy \
-    --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+  stellar contract deploy \
+    --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
     --source deployer \
     --network testnet
   ```
@@ -240,13 +240,13 @@ Use this for testing with real Stellar testnet infrastructure.
   ```
 - [ ] Verify deployment:
   ```bash
-  soroban contract info \
+  stellar contract info interface \
     --id $CONTRACT_ID \
     --network testnet
   ```
 - [ ] Verify `capability_summary` output matches the expected capability set for this release (see [Capability Summary Verification](#capability-summary-verification)):
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $CONTRACT_ID \
     --source deployer \
     --network testnet \
@@ -257,7 +257,7 @@ Use this for testing with real Stellar testnet infrastructure.
 
 - [ ] Get deployer address:
   ```bash
-  export ADMIN_ADDRESS=$(soroban keys address deployer)
+  export ADMIN_ADDRESS=$(stellar keys address deployer)
   ```
 - [ ] Get Reflector contract address (ask team or deploy):
   ```bash
@@ -265,7 +265,7 @@ Use this for testing with real Stellar testnet infrastructure.
   ```
 - [ ] Initialize contract:
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $CONTRACT_ID \
     --source deployer \
     --network testnet \
@@ -275,7 +275,7 @@ Use this for testing with real Stellar testnet infrastructure.
   ```
 - [ ] Verify initialization:
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $CONTRACT_ID \
     --source deployer \
     --network testnet \
@@ -315,7 +315,7 @@ Use this for testing with real Stellar testnet infrastructure.
   ```
 - [ ] Verify on-chain:
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $CONTRACT_ID \
     --source deployer \
     --network testnet \
@@ -343,11 +343,11 @@ Use this for pre-production testing on testnet.
 
 - [ ] Staging deployer identity created (separate from dev):
   ```bash
-  soroban keys generate staging-deployer
+  stellar keys generate staging-deployer
   ```
 - [ ] Staging deployer funded:
   ```bash
-  STAGING_DEPLOYER=$(soroban keys address staging-deployer)
+  STAGING_DEPLOYER=$(stellar keys address staging-deployer)
   curl "https://friendbot.stellar.org?addr=$STAGING_DEPLOYER"
   ```
 
@@ -371,8 +371,8 @@ Use this for pre-production testing on testnet.
 
 - [ ] Deploy with staging deployer:
   ```bash
-  soroban contract deploy \
-    --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+  stellar contract deploy \
+    --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
     --source staging-deployer \
     --network testnet
   ```
@@ -382,7 +382,7 @@ Use this for pre-production testing on testnet.
   ```
 - [ ] Verify `capability_summary` output matches the expected capability set for this release (see [Capability Summary Verification](#capability-summary-verification)):
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $STAGING_CONTRACT_ID \
     --source staging-deployer \
     --network testnet \
@@ -394,10 +394,10 @@ Use this for pre-production testing on testnet.
 - [ ] Initialize with staging admin:
 
   ```bash
-  export STAGING_ADMIN=$(soroban keys address staging-deployer)
+  export STAGING_ADMIN=$(stellar keys address staging-deployer)
   export STAGING_REFLECTOR=C...
 
-  soroban contract invoke \
+  stellar contract invoke \
     --id $STAGING_CONTRACT_ID \
     --source staging-deployer \
     --network testnet \
@@ -447,17 +447,17 @@ Use this for mainnet deployment. **This is irreversible and uses real XLM.**
 
 - [ ] Production deployer identity created (hardware wallet recommended):
   ```bash
-  soroban keys generate prod-deployer
+  stellar keys generate prod-deployer
   ```
 - [ ] Production deployer funded with sufficient XLM:
   ```bash
-  PROD_DEPLOYER=$(soroban keys address prod-deployer)
+  PROD_DEPLOYER=$(stellar keys address prod-deployer)
   # Fund via exchange or existing account
   # Verify balance: https://stellar.expert/explorer/public/account/$PROD_DEPLOYER
   ```
 - [ ] Mainnet network profile added:
   ```bash
-  soroban network add mainnet \
+  stellar network add mainnet \
     --rpc-url https://soroban-mainnet.stellar.org \
     --network-passphrase "Public Global Stellar Network ; September 2015"
   ```
@@ -479,12 +479,12 @@ Use this for mainnet deployment. **This is irreversible and uses real XLM.**
   ```
 - [ ] Verify WASM size:
   ```bash
-  ls -lh target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm
+  ls -lh target/wasm32v1-none/release/portfolio_rebalancer.wasm
   ```
 - [ ] Generate deployment report:
   ```bash
-  soroban contract info \
-    --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm
+  stellar contract info interface \
+    --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm
   ```
 
 ### Pre-Deployment Checklist
@@ -497,7 +497,7 @@ Use this for mainnet deployment. **This is irreversible and uses real XLM.**
 - [ ] Verify Reflector contract address on mainnet:
   ```bash
   export PROD_REFLECTOR=C...
-  soroban contract info --id $PROD_REFLECTOR --network mainnet
+  stellar contract info interface --id $PROD_REFLECTOR --network mainnet
   ```
 - [ ] Notify team of deployment window
 - [ ] Prepare rollback plan (if needed)
@@ -506,8 +506,8 @@ Use this for mainnet deployment. **This is irreversible and uses real XLM.**
 
 - [ ] **FINAL CONFIRMATION:** This will use real XLM and cannot be undone
   ```bash
-  soroban contract deploy \
-    --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+  stellar contract deploy \
+    --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
     --source prod-deployer \
     --network mainnet
   ```
@@ -518,13 +518,13 @@ Use this for mainnet deployment. **This is irreversible and uses real XLM.**
   ```
 - [ ] Verify deployment on mainnet:
   ```bash
-  soroban contract info \
+  stellar contract info interface \
     --id $PROD_CONTRACT_ID \
     --network mainnet
   ```
 - [ ] Verify `capability_summary` output matches the expected capability set for this release (see [Capability Summary Verification](#capability-summary-verification)) — **do not proceed to Initialize if this fails**:
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $PROD_CONTRACT_ID \
     --source prod-deployer \
     --network mainnet \
@@ -535,11 +535,11 @@ Use this for mainnet deployment. **This is irreversible and uses real XLM.**
 
 - [ ] Get production admin address:
   ```bash
-  export PROD_ADMIN=$(soroban keys address prod-deployer)
+  export PROD_ADMIN=$(stellar keys address prod-deployer)
   ```
 - [ ] Initialize contract:
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $PROD_CONTRACT_ID \
     --source prod-deployer \
     --network mainnet \
@@ -549,7 +549,7 @@ Use this for mainnet deployment. **This is irreversible and uses real XLM.**
   ```
 - [ ] Verify initialization:
   ```bash
-  soroban contract invoke \
+  stellar contract invoke \
     --id $PROD_CONTRACT_ID \
     --source prod-deployer \
     --network mainnet \
@@ -598,7 +598,7 @@ Use this for mainnet deployment. **This is irreversible and uses real XLM.**
 
 Every deployment (testnet, staging, and production) must be verified post-deploy by calling the read-only `capability_summary` contract method (`contracts/CONTRACT_ABI.md`) before initialization or traffic cutover. This is the single cheapest way to confirm the deployed WASM matches the intended release — a stale or mismatched deploy is caught here before it reaches `initialize` or the auto-rebalancer.
 
-For manual deployments, use [`deployment/contract-deploy.sh`](../deployment/contract-deploy.sh) from the configured deployment environment. Its post-deploy capability verification step should run immediately after `soroban contract deploy` and must complete successfully before initialization or traffic cutover. Complete the environment-specific `capability_summary` command above and compare every field with this table.
+For manual deployments, use [`deployment/contract-deploy.sh`](../deployment/contract-deploy.sh) from the configured deployment environment. Its post-deploy capability verification step should run immediately after `stellar contract deploy` and must complete successfully before initialization or traffic cutover. Complete the environment-specific `capability_summary` command above and compare every field with this table.
 
 ### Expected capability set (current release)
 
@@ -620,7 +620,7 @@ For manual deployments, use [`deployment/contract-deploy.sh`](../deployment/cont
 If `capability_summary` does not match the expected values above:
 
 1. **Do not** proceed to `initialize` or cut over traffic to the new contract ID.
-2. Re-check that the deployed WASM matches the intended release commit (`soroban contract info --wasm <path>` hash vs. the release's recorded hash from `make hash`).
+2. Re-check that the deployed WASM matches the intended release commit (`stellar contract info interface --wasm <path>` hash vs. the release's recorded hash from `make hash`).
 3. If the mismatch is unexplained, halt the deployment and escalate to the team in the deployment channel/wiki (see [Documentation](#documentation) steps) before retrying.
 4. Once resolved, redeploy and re-verify `capability_summary` before continuing.
 

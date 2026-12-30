@@ -1,6 +1,6 @@
 # Orbit Rebalancer - Public Roadmap
 
-*Last verified: 2026-09-29 against commit [`717ea95`](https://github.com/Ayinkx/orbit-rebalancer/commit/717ea95).*
+*Last verified: 2026-12-30.*
 
 ## ✅ Shipped
 
@@ -23,6 +23,7 @@ These features were previously listed as planned or in progress and are now impl
 | Feature | Description | Status |
 |---------|-------------|--------|
 | Soroban contract v2 | Multi-hop swaps and limit orders | Not yet implemented |
+| Wallet-signed sign-in | Sign the login challenge from the web app. The backend already verifies it (`/api/auth/challenge`, `/api/auth/login`), but the frontend does not sign yet | Not yet implemented |
 
 ## 📅 Later (3-6+ months)
 
@@ -37,7 +38,7 @@ These features were previously listed as planned or in progress and are now impl
 
 ##  How to Contribute
 
-1. Check issues labeled `good-first-issue` or `help-wanted`
+1. Check issues labeled `good first issue` or `help wanted`
 2. Comment on the issue you want to work on
 3. Follow the [CONTRIBUTING.md](CONTRIBUTING.md) guide
 

@@ -48,12 +48,11 @@ It helps users maintain optimal asset allocation through automated rebalancing t
 
 See where the Orbit Rebalancer is headed!
 
-| **Now** (Current Sprint) | **Next** (1-2 months) | **Later** (3-6+ months) |
-| :--- | :--- | :--- |
-| Core rebalancing algorithm | Portfolio dashboard | Mobile app |
-| Reflector oracle integration | Historical reports | Custom strategies |
-| Wallet connection stability | Notification system | DeFi integration |
-| Bug fixes | Multi-asset support | Tax optimization |
+| **Next** | **Later** |
+| :--- | :--- |
+| Multi-hop swaps in the contract | Mobile app |
+| Limit orders in the contract | Team portfolios with roles |
+| Wallet-signed sign-in from the web app | Lending integration |
 
 **[View detailed roadmap →](docs/ROADMAP.md)**
 
@@ -71,297 +70,242 @@ orbit-rebalancer/
 ├── security/      # SBOM and npm audit baseline
 ├── terraform/     # AWS infrastructure (RDS, SNS, budgets)
 └── docs/          # Documentation (including ADRs)
+```
 
-Core Terms
-New contributors should read the glossary before deeper setup or contract work.
+### Core terms
 
-Portfolio: The user-managed allocation object tracked by portfolio_id.
+New contributors should read the [glossary](docs/GLOSSARY.md) before deeper setup or contract work.
 
-Target Allocation, Rebalance Threshold, & Slippage Tolerance: The main contract parameters for automated rebalancing.
+| Term | Meaning |
+| :--- | :--- |
+| Portfolio | The user-managed allocation object, tracked by `portfolio_id` |
+| Target allocation, rebalance threshold, slippage tolerance | The main contract parameters for automated rebalancing |
+| Reflector oracle | The price source the contract uses for drift and rebalance decisions |
+| Cooldown period, emergency stop | Built-in safety controls for rebalances |
 
-Reflector Oracle: The price source used by the contract for drift and rebalance decisioning.
+### Tech stack
 
-Cooldown Period & Emergency Stop: Built-in safety controls for rebalances.
+| Layer | Technology |
+| :--- | :--- |
+| Smart contracts | Rust + Soroban |
+| Frontend | React + TypeScript + Tailwind CSS |
+| Backend | Node.js + Express + TypeScript |
+| Price data | Reflector, with CoinGecko as fallback. See [backend oracle quotes](backend/docs/oracle-quotes.md) for precision and fallback diagnostics |
 
-📘 Glossary Access: See docs/GLOSSARY.md for the central glossary and cross-links to contract, API, and deployment docs.
+---
 
-Tech Stack
-Layer: Technology
+## Getting started
 
-Smart Contracts: Rust + Soroban
+### Prerequisites
 
-Frontend: React + TypeScript + Tailwind CSS
+* Node.js (the version in [`.nvmrc`](.nvmrc)) and npm 10 or later
+* Rust and Cargo. [`rust-toolchain.toml`](rust-toolchain.toml) selects the right version for you
+* [Stellar CLI](https://developers.stellar.org/docs/tools/cli), 25.2 or newer, only for building and deploying the contract
+* A Stellar wallet, such as Freighter or Rabet
 
-Backend: Node.js + Express + TypeScript
+### Installation
 
-Price Data: Reflector + CoinGecko API. See [backend oracle quotes](backend/docs/oracle-quotes.md) for precision and fallback diagnostics.
-
-
-Rust + Cargo
-
-Soroban CLI
-
-Stellar wallet (Freighter or Rabet recommended)
-
-Installation
-Bash
-# Clone the repository
-git clone [https://github.com/Ayinkx/orbit-rebalancer.git](https://github.com/Ayinkx/orbit-rebalancer.git)
+```bash
+git clone https://github.com/Ayinkx/orbit-rebalancer.git
 cd orbit-rebalancer
 
-# Frontend Setup
-cd frontend
-npm install
-
-# Backend Setup
-cd ../backend
-npm install
-
-# Smart Contracts Setup
-cd ../contracts
-cargo build
-
-Environment Setup
-Bash
-# Backend
-cp backend/.env.example backend/.env
-
 # Frontend
+cd frontend && npm install && cd ..
+
+# Backend
+cd backend && npm install && cd ..
+
+# Smart contracts
+cd contracts && cargo build && cd ..
+```
+
+### Environment setup
+
+```bash
+cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
-Edit the .env files with your own configuration (contract addresses, API keys, etc.).
+```
 
-Environment Reference: Full backend environment reference can be found at docs/ENVIRONMENT.md.
+Edit both `.env` files with your own configuration (contract addresses, API keys, and so on).
 
-API Versioning: The frontend HTTP client targets /api/v1/* for resource routes by default (VITE_API_VERSION=v1 in frontend/.env.example). JWT auth still uses /api/auth/*. See API.md for complete versioning details.
+* **Environment reference:** every backend variable is described in [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md).
+* **API versioning:** the frontend calls `/api/v1/*` for resource routes by default (`VITE_API_VERSION=v1` in `frontend/.env.example`). Sign-in routes stay at `/api/auth/*`. See [docs/API.md](docs/API.md).
+* **API client example:** [scripts/python_api_client.py](scripts/python_api_client.py).
 
-API Client Examples: Check out the Python API Client Example (or corresponding examples file).
+### Database setup
 
-Database Setup
-PostgreSQL migrations are available for environments configured with DATABASE_URL or the PGHOST / PGDATABASE / PGUSER variables.
+Local development uses SQLite: leave the PostgreSQL variables unset, and the backend creates `backend/data/portfolio.db` (or the file named by `DB_PATH`) when it starts. The database starts empty unless `ENABLE_DEMO_DB_SEED` or demo mode is on.
 
-Bash
+With `DATABASE_URL`, or `PGHOST` / `PGDATABASE` / `PGUSER`, the backend uses PostgreSQL. Apply the migrations first:
+
+```bash
 cd backend
-npm run db:migrate                 # Apply migrations
-npm run db:migrate -- --dry-run   # Preview migrations
-Local Development: For local SQLite development, leave PostgreSQL variables unset and use DB_PATH instead. The default path is backend/data/portfolio.db. The backend creates the database file plus its parent directory automatically on startup. Fresh clones should not include any prebuilt .db, .db-wal, or .db-shm files.
+npm run db:migrate            # apply migrations
+npm run db:migrate:dry-run    # preview migrations
+```
 
-Demo Seeding: SQLite demo data appears only when demo seeding is enabled through ENABLE_DEMO_DB_SEED or via Demo Mode. Otherwise, the local database starts empty and bootstraps from the checked-in schema and seed sources.
+### Email notifications (optional)
 
-Email Notifications (Optional)
-Gmail Config Example:
+Any SMTP provider works. This is a Gmail example for `backend/.env`:
 
-Code snippet
+```bash
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=your-email@gmail.com
 SMTP_PASS=your-app-password
 SMTP_FROM=your-email@gmail.com
-Other supported providers include SendGrid, Mailgun, and AWS SES.
+```
 
-Test Notifications:
+Send yourself a test notification while the backend is running:
 
-Bash
-
+```bash
+curl -X POST http://localhost:3001/api/v1/notifications/test \
   -H "Content-Type: application/json" \
   -d '{"userId": "YOUR_STELLAR_ADDRESS", "eventType": "rebalance"}'
+```
 
-Development
-Start your local development servers:
+### Run it locally
 
-Terminal 1 - Backend:
+```bash
+# Terminal 1: backend, http://localhost:3001
+cd backend && npm run dev
 
-Bash
-cd backend
-npm run dev
+# Terminal 2: frontend, http://localhost:3000
+cd frontend && npm run dev
+```
 
-Terminal 2 - Frontend:
+### Docker
 
-Bash
-cd frontend
-npm run dev
+```bash
+docker compose -f deployment/docker-compose.yml config
+docker compose -f deployment/docker-compose.yml up --build -d
+```
 
-Frontend Local URL: http://localhost:3000
+---
 
-Smart Contract Deployment
-Bash
+## Usage
+
+New to the platform? The [visual demo walkthrough](docs/DEMO_WALKTHROUGH.md) shows each step with screenshots.
+
+1. Connect your Stellar wallet.
+2. Create a portfolio and set target allocations. They must add up to 100%, with at most 10 assets.
+3. Choose a rebalance threshold between 1% and 50%.
+4. Preview a rebalance with a dry run, then execute it.
+
+Before a trade runs, these safety checks can stop it:
+
+* **Volatility detection** pauses rebalancing during extreme market conditions.
+* **Concentration limits** prevent over-allocation to a single asset.
+* **Circuit breakers** run several checks before executing trades.
+
+Email and webhook notifications are configurable per user for rebalances, circuit breakers, price movements and risk changes.
+
+---
+
+## API reference
+
+Use `/api/v1/*`. The unversioned `/api/*` routes are deprecated.
+
+| Action | Request |
+| :--- | :--- |
+| Create a portfolio | `POST /api/v1/portfolio` |
+| Get a portfolio | `GET /api/v1/portfolio/:id` |
+| Preview the rebalance plan | `GET /api/v1/portfolio/:id/rebalance-plan` |
+| Dry-run a rebalance (no database writes, no contract call) | `POST /api/v1/portfolio/:id/rebalance/dry-run` |
+| Execute a rebalance | `POST /api/v1/portfolio/:id/rebalance` |
+| Get the rebalance status | `GET /api/v1/portfolio/:id/rebalance-status` |
+| Subscribe to notifications | `POST /api/v1/notifications/subscribe` |
+| Get notification preferences | `GET /api/v1/notifications/preferences?userId=STELLAR_ADDRESS` |
+| Unsubscribe from notifications | `DELETE /api/v1/notifications/unsubscribe?userId=STELLAR_ADDRESS` |
+| Get prices | `GET /api/v1/prices` |
+
+```bash
+curl -X POST http://localhost:3001/api/v1/portfolio \
+  -H "Content-Type: application/json" \
+  -d '{"userAddress": "STELLAR_ADDRESS", "allocations": {"XLM": 40, "USDC": 35, "BTC": 25}, "threshold": 5}'
+```
+
+When `JWT_SECRET` is set, requests that change a portfolio must be signed in as its owner. The full reference is in [docs/API.md](docs/API.md).
+
+---
+
+## Smart contract deployment
+
+```bash
 cd contracts
 
-# Build contract
-soroban contract build
+# Build the contract
+stellar contract build
 
-# Deploy to testnet
-soroban contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+# Deploy it to testnet
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
   --source deployer \
   --network testnet
 
-# Initialize contract
-soroban contract invoke \
+# Initialize it
+stellar contract invoke \
   --id YOUR_CONTRACT_ID \
   --source deployer \
   --network testnet \
   -- initialize \
   --admin YOUR_ADMIN_ADDRESS \
-  --reflector_address CDSWUUXGPWDZG76ISK6SUCVPZJMD5YUV66J2FXFXFGDX25XKZJIEITAO
-Contract Address Example: CCQ4LISQJFTZJKQDRJHRLXQ2UML45GVXUECN5NGSQKAT55JKAK2JAX7I
+  --reflector_address YOUR_REFLECTOR_ORACLE_ADDRESS
+```
 
-WASM Hash Verification
-Before deploying, you can compute and audit the canonical SHA-256 hash of the compiled WASM contract to ensure reproducibility and security:
+`make hash` prints the SHA-256 hash of the built WASM, so that a deployment can be checked against the source.
 
-Bash
-cd contracts
-make hash
-This target outputs the hash of both the release WASM and the optimized WASM (if available). The same hash calculation runs automatically on release/PR builds to simplify deployment audits.
+* Contract interface (functions, errors, types): [contracts/CONTRACT_ABI.md](contracts/CONTRACT_ABI.md)
+* Common invoke commands: [docs/soroban-cookbook.md](docs/soroban-cookbook.md)
+* Frontend compatibility: [docs/CONTRACT_CAPABILITY_MATRIX.md](docs/CONTRACT_CAPABILITY_MATRIX.md)
+* Deployment checklist: [docs/CONTRACT_DEPLOYMENT_CHECKLIST.md](docs/CONTRACT_DEPLOYMENT_CHECKLIST.md)
 
-Developer Resources:
+---
 
-Contract interface reference (functions, errors, type notes): contracts/CONTRACT_ABI.md
+## Testing
 
-Common Soroban invoke commands and examples: docs/soroban-cookbook.md
-
-Frontend compatibility & capability matrix (degradation mapping): docs/CONTRACT_CAPABILITY_MATRIX.md
-
-Usage
-📸 New to the platform? Check out our Visual Demo Walkthrough with step-by-step screenshots and detailed explanations.
-
-Quick Start Workflow
-Connect your Stellar wallet.
-
-Create a portfolio and set target allocations (sum must equal 100%, maximum 10 assets per portfolio).
-
-Configure rebalance thresholds (1–50%).
-
-Volatility Detection: Pauses rebalancing during extreme market conditions.
-
-Concentration Limits: Prevents over-allocation to single assets.
-
-Circuit Breakers: Multiple safety checks before executing trades.
-
-Notifications
-Email and Webhook notifications for rebalancing events.
-
-Event types: rebalance, circuit breaker, price movement, risk changes.
-
-Configurable per user.
-
-API Reference
-Canonical: /api/v1/*
-
-Legacy (Deprecated): /api/*
-# Create portfolio
-POST /api/v1/portfolio
-Content-Type: application/json
-{
-  "userAddress": "STELLAR_ADDRESS",
-  "allocations": {"XLM": 40, "USDC": 35, "BTC": 25},
-  "threshold": 5
-}
-
-# Get portfolio
-GET /api/v1/portfolio/:id
-
-# Execute rebalance
-POST /api/v1/portfolio/:id/rebalance
-
-# Dry-run rebalance (read-only plan, no DB writes or contract call)
-POST /api/v1/portfolio/:id/rebalance/dry-run
-
-# Rebalance status
-GET /api/v1/portfolio/:id/rebalance-status
-
-# Subscribe to notifications
-POST /api/v1/notifications/subscribe
-
-# Get preferences
-GET /api/v1/notifications/preferences?userId=STELLAR_ADDRESS
-
-# Unsubscribe from notifications
-DELETE /api/v1/notifications/unsubscribe?userId=STELLAR_ADDRESS
-
-# Price Data Feeds
-GET /api/v1/prices
-GET /api/v1/portfolio/:id/rebalance-plan
-
-
-Stellar DEX Integration
-Real trades executed on Stellar testnet using @stellar/stellar-sdk.
-
-Slippage-aware execution, partial fills, and automated rollback handling.
-
-Rebalance history tracks outcomes and explicit slippage metrics.
-
-Testing
-Bash
-# Full suite (backend + frontend + contracts)
+```bash
+# Everything: contracts, backend and frontend
 npm test
 
-# Frontend tests
-cd frontend && npm test
-
-# Backend tests
+# One part at a time
+cd contracts && cargo test --features integration
 cd backend && npm test
+cd frontend && npm run test:unit
 
-# Smart contract tests (unit + property suites, incl. threshold-bounds, oracle-authorization, stale-quote, and target-weight event/regression suites)
-cd contracts && cargo test --features testutils
-
-# Smart contract gas benchmarks
+# Contract gas benchmarks
 cd contracts && make bench
+```
 
-Docker Deployment
-Bash
-docker compose -f deployment/docker-compose.yml config
-docker compose -f deployment/docker-compose.yml build frontend backend
-docker compose -f deployment/docker-compose.yml up --build -d
+The [CI workflow](.github/workflows/ci.yml) runs the same builds, checks and tests on every pull request. [docs/TESTING.md](docs/TESTING.md) shows how to run a single file and how to read a failure.
 
-Contributing
-See CONTRIBUTING.md for the canonical contributor guide. It includes minimum local setup, optional services (Redis, PostgreSQL, SMTP), test commands, API doc generation, queue worker expectations, and frontend E2E setup.
+---
 
+## Contributing
 
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) is the canonical guide: local setup, optional services (Redis, PostgreSQL, SMTP), test commands and API doc generation.
 
-PR Requirement: Pull Requests must explicitly link to an open issue, or provide a detailed rationale when no issue exists. A block-level CI check strictly enforces this rule.
+1. Pick an [open issue](https://github.com/Ayinkx/orbit-rebalancer/issues) and comment on it.
+2. Fork the repository and create a branch: `git checkout -b feature/awesome-feature`.
+3. Make sure the checks above pass.
+4. Open a pull request that links to the issue, or explains why there is none. A check enforces this.
 
-Quick Steps to Contribute:
-Fork the repository.
+Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
-Create a feature branch: git checkout -b feature/awesome-feature.
+## Troubleshooting
 
-Follow the setup instructions in docs/CONTRIBUTING.md.
+* **Wallet problems** (not installed, timeouts, signing failures, network mismatch): [Wallet Troubleshooting FAQ](docs/WALLET_TROUBLESHOOTING.md)
+* **What happens to a portfolio when the wallet stays disconnected:** [Disconnected Wallet Behavior](docs/DISCONNECTED_WALLET_BEHAVIOR.md)
+* **Backend, database and environment problems:** the "Common setup failures" section of [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
 
-Ensure all local tests pass: cd backend && npm test && cd ../frontend && npm test.
+## License
 
-Open a well-documented Pull Request.
+This project is licensed under the [MIT License](LICENSE).
 
-Troubleshooting
-Wallet Issues
-Having trouble connecting your Stellar wallet? See the Wallet Troubleshooting FAQ for step-by-step fixes for:
+## Acknowledgments
 
-"Wallet is not installed" errors
-
-Connection timeouts and declines
-
-Transaction signing failures
-
-Network mismatch between wallet and app
-
-Wallet-specific quirks (Freighter, Rabet, xBull)
-
-Disconnected Wallet Behavior
-Wondering what happens if you set up a portfolio and never reconnect? See [Disconnected Wallet Behavior](docs/DISCONNECTED_WALLET_BEHAVIOR.md) for a full explanation of how rebalancing authorization works and how to delegate signing authority to another address.
-
-Common Setup Issues
-See CONTRIBUTING.md §10 "Common setup failures" for backend, database, and environment issues.
-
-License
-This project is licensed under the MIT License.
-
-Acknowledgments
-Stellar Development Foundation
-
-Reflector Protocol
-
-Soroban
-
-Community wallet integrations
-
-Built with ❤️ for the Stellar ecosystem
+* Stellar Development Foundation
+* Reflector Protocol
+* Soroban
+* Community wallet integrations

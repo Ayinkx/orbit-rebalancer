@@ -160,7 +160,7 @@ The backtest service guarantees state consistency across execution success, fail
 ### 2. Agreement After Failure & Interrupted Work
 - If market history collection fails (e.g., provider HTTP 503/429), or an unhandled error interrupts execution, the record is immediately saved with `status: 'failed'` and the exact sanitized error message returned to the caller (`error.message`).
 - Failure records retain empty `includedDays` and `absentDayReasons` (as the simulation window could not complete), while `status`, `error`, and `updatedAt` are updated.
-- The external caller receives the failure envelope containing `recordId`, enabling immediate correlation and diagnosis.
+- The external caller receives the failure envelope with the record id in `meta.recordId`, enabling immediate correlation and diagnosis.
 
 ### 3. Concurrent Work Handling
 - **Portfolio-Level Locking:** When running a backtest with a specific `portfolioId` (via `/api/v1/backtest` or `/api/portfolio/:id/backtest`), the service acquires a concurrency lock. Concurrent requests on the same portfolio receive `409 CONFLICT` (`Backtest already in progress for this portfolio`), preventing race conditions and corrupted records. The lock is safely released in a `finally` block on success or failure.

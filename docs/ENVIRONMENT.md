@@ -200,6 +200,7 @@ Sentry DSNs are project-scoped and do not grant account access, but they can be 
 | `PGDATABASE` | No | _(empty)_ | PostgreSQL database name. | `stellar_portfolio` | |
 | `DB_POOL_SIZE` | No | `10` | Maximum number of connections in the PostgreSQL pool. | `20` | |
 | `DB_PATH` | No | `./data/portfolio.db` | SQLite database file path used when no PostgreSQL connection is configured. | `./data/portfolio.db` | |
+| `REQUIRE_RECENT_BACKUP` | No | `false` | When `true`, deleting SQLite data (portfolios, assets, history, or a user's data) is refused unless a backup was taken in the last 24 hours. | `true` | |
 
 ### Stellar & Soroban
 
@@ -330,6 +331,7 @@ Sentry DSNs are project-scoped and do not grant account access, but they can be 
 | `REQUEST_TIMEOUT` | No | `30000` | Timeout for outbound and internal requests (ms). | `30000` | |
 | `ENABLE_REQUEST_VALIDATION` | No | `true` | Enables request payload schema validation. | `true` | |
 | `ADMIN_PUBLIC_KEYS` | No | _(empty)_ | Comma-separated Stellar public keys allowed to access privileged admin routes. | `GABC...XYZ,GDEF...UVW` | Restrict to known admin accounts only; audit this list on each rotation. |
+| `TELEGRAM_ADMIN_CHAT_IDS` | No | _(empty)_ | Comma-separated Telegram chat ids that may use `/pause` and `/resume`. Nobody may while it is empty. | `123456789` | |
 | `METRICS_ALLOWLIST` | No | _(empty)_ | Comma-separated IPs/CIDRs permitted to read `/metrics` outside development/test. | `10.0.0.0/8` | |
 
 ### Notifications

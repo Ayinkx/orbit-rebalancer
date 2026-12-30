@@ -13,7 +13,7 @@ One path to a fully running local stack. Follow each section in order; services 
 | PostgreSQL   | 14+     | Optional — SQLite fallback works for most dev work          |
 | Redis        | 6+      | Optional — queue workers are skipped when unavailable       |
 | Rust + Cargo | stable  | Only needed for contract development                        |
-| Soroban CLI  | latest  | Only needed for contract deployment                         |
+| Stellar CLI  | latest  | Only needed for contract deployment                         |
 
 > **Windows Users:** Please review the [Windows/WSL Local Development Workflow](windows-wsl-workflow.md) before cloning the repository to avoid line-ending and permission issues.
 
@@ -140,12 +140,12 @@ Temporary exceptions should be time-bounded and recorded in the release notes or
 
 Most remaining findings sit in tooling that never ships — Storybook, Vitest, Vite and their transitive
 dependencies. They are tracked separately from the release baseline: `.github/workflows/npm-audit.yml`
-runs `npm audit --package-lock-only --audit-level=high` in `frontend/` every Monday and on demand
+runs `npm audit --package-lock-only --audit-level=high` in `frontend/` and `backend/` every Monday and on demand
 (`workflow_dispatch`).
 
 That workflow is deliberately **not** triggered by pushes or pull requests, so a newly published
 advisory surfaces within a week without turning unrelated PRs red. When it fails, refresh the tree with
-`npm update --save-dev` in `frontend/`, confirm `npm test` still collects, and open a focused PR. If an
+`npm audit fix` in the affected package, confirm its tests still pass, and open a focused PR. If an
 advisory cannot be cleared without a major bump, say so in the PR instead of forcing the upgrade.
 
 ---
@@ -318,11 +318,11 @@ npm test              # run all tests
 npm test -- --watch   # watch mode
 ```
 
-Tests use an isolated SQLite database per run (no external dependencies required).
+Every test file uses its own temporary SQLite database. [TESTING.md](TESTING.md) lists the commands for every part of the repository.
 
 #### Sharded test runs (CI parity)
 
-To keep CI fast, the **Backend Tests** workflow splits the suite into 4 parallel shards (`SHARD_TOTAL` in `.github/workflows/backend-tests.yml`). Each shard collects coverage into a [blob report](https://vitest.dev/guide/reporters#blob-reporter); a final job merges the blobs and enforces the coverage thresholds in `backend/vitest.config.ts` against the full suite.
+To keep CI fast, the **CI** workflow (`.github/workflows/ci.yml`) splits the backend suite into 4 parallel shards. Each shard collects coverage into a [blob report](https://vitest.dev/guide/reporters#blob-reporter); a final job merges the blobs and enforces the coverage thresholds in `backend/vitest.config.ts` against the full suite.
 
 You can reproduce the sharded flow locally without any CI-specific tooling:
 
@@ -336,7 +336,7 @@ npm run test:shard -- --shard=1/4
 npm run test:merge-coverage
 ```
 
-Each shard writes its blob report to `backend/.vitest-reports/`, which `test:merge-coverage` reads when combining results. To change the shard count, update `SHARD_TOTAL` and the `matrix.shard` list in the workflow together.
+Each shard writes its blob report to `backend/.vitest-reports/`, which `test:merge-coverage` reads when combining results. To change the shard count, update the `matrix.shard` list and the `--shard` argument in the workflow together.
 
 #### Worked example: backend test run from a fresh clone
 
@@ -489,7 +489,7 @@ cd frontend
 npm run test:e2e:visual
 ```
 
-CI uploads `frontend/playwright-report/` and `frontend/test-results/` when the visual project fails so maintainers can inspect the screenshots and traces for the critical pages.
+These suites do not run in CI. When the visual project fails, inspect the screenshots and traces in `frontend/playwright-report/` and `frontend/test-results/`.
 
 ---
 
@@ -501,14 +501,14 @@ Only needed if you are working on Soroban smart contracts or on-chain event inde
 
 ```bash
 cd contracts
-cargo build --target wasm32-unknown-unknown --release
+stellar contract build
 ```
 
 ### Deploy to testnet
 
 ```bash
-soroban contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
   --source deployer \
   --network testnet
 ```
@@ -575,7 +575,7 @@ cargo generate-lockfile
 cargo deny check
 ```
 
-The CI contract smoke workflow runs the same audit before building and deploying the WASM. It fails on yanked crates, denied advisories, wildcard dependency requirements, unknown registries, and licenses outside the allowlist in `contracts/deny.toml`. Duplicate Rust crate versions are reported as warnings so maintainers can address them without blocking unrelated smoke runs.
+CI does not run this audit, so run it before a pull request that changes the Rust dependencies. It fails on yanked crates, denied advisories, wildcard dependency requirements, unknown registries, and licenses outside the allowlist in `contracts/deny.toml`. Duplicate Rust crate versions are reported as warnings so maintainers can address them without blocking unrelated work.
 
 ### Grouped dependency updates
 
@@ -596,11 +596,11 @@ Use this when working on `contracts/` or validating end-to-end contract + backen
 ### Prerequisites
 
 - Rust toolchain (stable): `rustup default stable`
-- WASM target: `rustup target add wasm32-unknown-unknown`
-- Soroban CLI (latest locked release):
+- WASM target: `rustup target add wasm32v1-none`
+- Stellar CLI (latest locked release):
 
 ```bash
-cargo install --locked soroban-cli
+cargo install --locked stellar-cli
 ```
 
 ### One-command setup
@@ -612,14 +612,14 @@ cd contracts
 make setup-testnet
 ```
 
-`setup-testnet` verifies required tools, adds the WASM target if missing, creates a local `deployer` identity when needed, and configures a `testnet` network profile for Soroban CLI.
+`setup-testnet` verifies required tools, adds the WASM target if missing, creates a local `deployer` identity when needed, and configures a `testnet` network profile for Stellar CLI.
 
 ### Fund deployer on Stellar testnet
 
 After `make setup-testnet`, get your deployer public key and fund it via faucet:
 
 ```bash
-soroban keys address deployer
+stellar keys address deployer
 ```
 
 Use the returned `G...` address with the [Stellar Laboratory friendbot](https://laboratory.stellar.org/#account-creator?network=test) (or any testnet faucet workflow) before deployment.
@@ -633,13 +633,13 @@ cd contracts
 make build
 
 # 2) Deploy to testnet
-soroban contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
   --source deployer \
   --network testnet
 
 # 3) Initialize deployed contract
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID_FROM_DEPLOY_STEP> \
   --source deployer \
   --network testnet \
@@ -660,9 +660,9 @@ STELLAR_REBALANCE_SECRET=<TESTNET_SIGNER_SECRET>
 
 | Error                                                                     | Cause                                 | Solution                                                                                                                                              |
 | ------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `error: target 'wasm32-unknown-unknown' not found`                        | WASM target is missing from toolchain | Run `rustup target add wasm32-unknown-unknown`, then rebuild.                                                                                         |
-| `request timed out` / `connection error` during `soroban contract deploy` | RPC endpoint unreachable or unstable  | Re-run with network connectivity verified, or point to a responsive endpoint via `SOROBAN_RPC_URL` (backend) / updated Soroban network profile (CLI). |
-| `deployer identity not found`                                             | Local Soroban key not created yet     | Run `soroban keys generate deployer` and retry setup/deploy.                                                                                          |
+| `error: target 'wasm32v1-none' not found`                        | WASM target is missing from toolchain | Run `rustup target add wasm32v1-none`, then rebuild.                                                                                         |
+| `request timed out` / `connection error` during `stellar contract deploy` | RPC endpoint unreachable or unstable  | Re-run with network connectivity verified, or point to a responsive endpoint via `SOROBAN_RPC_URL` (backend) / updated Soroban network profile (CLI). |
+| `deployer identity not found`                                             | Local Soroban key not created yet     | Run `stellar keys generate deployer` and retry setup/deploy.                                                                                          |
 
 ---
 
@@ -710,11 +710,9 @@ This project follows [Conventional Commits](https://www.conventionalcommits.org/
 
 This convention powers the automated release changelog and keeps release history consistent.
 
-### CI enforcement
+### Checking your commit messages
 
-Pull requests run a **Commit message lint** check (in the `Lint` workflow) through commitlint. The check validates every commit in the PR against `commitlint.config.cjs` and fails with a clear message listing any non-conforming commits.
-
-The existing lightweight helper can still be used locally before opening a PR:
+The rules are in `commitlint.config.cjs`. The Husky `commit-msg` hook applies them when you commit, if commitlint is installed. CI does not check commit messages, so run the helper before opening a PR:
 
 ```bash
 # Check the current branch against origin/main

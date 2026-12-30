@@ -40,12 +40,12 @@ Install Rust and the WebAssembly target inside WSL:
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source "$HOME/.cargo/env"
-rustup target add wasm32-unknown-unknown
+rustup target add wasm32v1-none
 ```
 
-Install Soroban CLI:
+Install Stellar CLI:
 ```bash
-cargo install --locked soroban-cli
+cargo install --locked stellar-cli
 ```
 
 *Cargo Cache Handling:* Cargo caches can grow large. Run `cargo clean` inside the `contracts/` directory occasionally if you run out of WSL disk space.

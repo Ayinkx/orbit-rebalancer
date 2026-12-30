@@ -1,25 +1,25 @@
 # Soroban Development Cookbook
 
-This guide provides a practical reference for common Soroban CLI commands used when developing and interacting with the Orbit Rebalancer contracts.
+This guide provides a practical reference for common Stellar CLI commands used when developing and interacting with the Orbit Rebalancer contracts.
 
 ## Local Testnet Workflows
 
 ### 1. Start a Local Network
 If you are not using the public testnet, you can start a local sandbox:
 ```bash
-soroban network start local
+stellar network start local
 ```
 
 ### 2. Generate and Fund Identities
 ```bash
-soroban keys generate deployer
-soroban keys generate alice
-soroban keys generate bob
+stellar keys generate deployer
+stellar keys generate alice
+stellar keys generate bob
 
 # If on public testnet, fund via friendbot.
 # For local network:
-soroban keys fund deployer --network local
-soroban keys fund alice --network local
+stellar keys fund deployer --network local
+stellar keys fund alice --network local
 ```
 
 ## Contract Build & Deploy Commands
@@ -28,13 +28,13 @@ soroban keys fund alice --network local
 ```bash
 make build
 # or manually:
-cargo build --target wasm32-unknown-unknown --release
+stellar contract build
 ```
 
 ### 2. Deploy the Contract
 ```bash
-soroban contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/portfolio_rebalancer.wasm \
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/portfolio_rebalancer.wasm \
   --source deployer \
   --network testnet
 ```
@@ -42,7 +42,7 @@ soroban contract deploy \
 
 ### 3. Initialize the Contract
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID> \
   --source deployer \
   --network testnet \
@@ -55,12 +55,12 @@ soroban contract invoke \
 
 ### 1. Create a Portfolio
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID> \
   --source alice \
   --network testnet \
   -- create_portfolio \
-  --user $(soroban keys address alice) \
+  --user $(stellar keys address alice) \
   --target_allocations '{"CDML...": 50, "CDEF...": 50}' \
   --rebalance_threshold 5 \
   --slippage_tolerance 100
@@ -68,7 +68,7 @@ soroban contract invoke \
 
 ### 2. Deposit Funds
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID> \
   --source alice \
   --network testnet \
@@ -80,7 +80,7 @@ soroban contract invoke \
 
 ### 3. Check if Rebalance Needed
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID> \
   --source alice \
   --network testnet \
@@ -90,7 +90,7 @@ soroban contract invoke \
 
 ### 4. Execute Rebalance
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID> \
   --source alice \
   --network testnet \
@@ -104,7 +104,7 @@ soroban contract invoke \
 
 
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID> \
   --source <OWNER_SECRET_KEY_OR_IDENTITY> \
   --network testnet \
@@ -115,9 +115,9 @@ soroban contract invoke \
 ## Debugging and Inspection
 
 ### 1. Inspect Contract State
-Use the `soroban contract read` command to fetch persistent and instance storage data:
+Use the `stellar contract read` command to fetch persistent and instance storage data:
 ```bash
-soroban contract read \
+stellar contract read \
   --id <CONTRACT_ID> \
   --network testnet
 ```
@@ -125,7 +125,7 @@ soroban contract read \
 ### 2. Fetch Events (Event/Log Inspection)
 Filter and stream events emitted by the rebalancer:
 ```bash
-soroban events \
+stellar events \
   --start-ledger <LEDGER_NUM> \
   --id <CONTRACT_ID> \
   --network testnet \
@@ -135,7 +135,7 @@ soroban events \
 ### 3. Simulation Example
 To see the required state changes and auth requirements without submitting the transaction:
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id <CONTRACT_ID> \
   --source alice \
   --network testnet \

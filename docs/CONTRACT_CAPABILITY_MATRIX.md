@@ -16,7 +16,7 @@ Related docs:
 
 - Event topic/payload shapes and indexer rules: [`CONTRACT_EVENTS.md`](CONTRACT_EVENTS.md)
 - Deploying the contract per environment: [`CONTRACT_DEPLOYMENT_CHECKLIST.md`](CONTRACT_DEPLOYMENT_CHECKLIST.md)
-- Common `soroban contract invoke` recipes: [`soroban-cookbook.md`](soroban-cookbook.md)
+- Common `stellar contract invoke` recipes: [`soroban-cookbook.md`](soroban-cookbook.md)
 
 ## Schema version
 

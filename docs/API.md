@@ -1,10 +1,26 @@
 # API documentation
 
-> **Last verified:** 2026-09-30 against commit `a5154c2f0deb9d75b689c13a4f5a092891b89702` on `main`.
+> **Last verified:** 2026-12-30.
 
-The HTTP API (versioning, envelopes, and endpoint overview) lives in the repository root:
+Every endpoint is described in **[backend/openapi.json](../backend/openapi.json)**, which is generated from `backend/src/openapi/spec.ts` and can be imported into Postman or Swagger UI.
 
-**[API.md](../API.md)**
+## Signing in
+
+The server checks who is calling only when `JWT_SECRET` is set (at least 32 characters). Set it on every deployment that other people can reach.
+
+1. `POST /api/auth/challenge` with `{ "address": "G..." }` returns a challenge.
+2. Sign the challenge with that account's Stellar key and send `{ "address", "signature" }` to `POST /api/auth/login`.
+3. Send the returned access token as `Authorization: Bearer <token>`.
+
+| Request | Who may make it |
+|---|---|
+| Create, import or clone a portfolio | The signed-in address, for itself |
+| Edit, rebalance, dry-run, share, archive or restore a portfolio | Its owner |
+| Read or change drafts and preferences | Their owner |
+| Record rebalance history | The owner of the portfolio |
+| Queue administration under `/api/queue` (failed jobs, dead-letter queue, pause) | An address in `ADMIN_PUBLIC_KEYS` |
+
+A missing or invalid token gives `401`. Someone else's resource gives `403`.
 
 ## Contract error codes
 

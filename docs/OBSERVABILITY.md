@@ -50,7 +50,7 @@ To probe a deployed environment, add its public WS origin to the `portfolio-webs
 
 ## Backend
 
-Backend observability is enabled with environment variables in [backend/.env.example](C:\Users\HP\Documents\students\drips\stellar-portfolio-rebalancer\backend.env.example).
+Backend observability is enabled with environment variables in [backend/.env.example](../backend/.env.example).
 
 - `SENTRY_ENABLED=true` and `SENTRY_DSN=...` send unhandled backend exceptions to Sentry.
 - `SENTRY_ENVIRONMENT` should match the deployed tier, and `SENTRY_RELEASE` should be the full git SHA of the backend build.
@@ -101,7 +101,7 @@ The `/metrics` collector intentionally iterates only this static queue/state all
 
 ## Frontend
 
-Frontend Sentry is configured at build time through Vite env vars in [frontend/.env.example](C:\Users\HP\Documents\students\drips\stellar-portfolio-rebalancer\frontend.env.example).
+Frontend Sentry is configured at build time through Vite env vars in [frontend/.env.example](../frontend/.env.example).
 
 - `VITE_SENTRY_ENABLED=true`
 - `VITE_SENTRY_DSN=...`

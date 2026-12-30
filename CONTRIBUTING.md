@@ -1,6 +1,6 @@
 # Contributing to Orbit Rebalancer
 
-_Last verified: 2026-09-29_
+_Last verified: 2026-12-30_
 
 Thanks for your interest in contributing!
 
@@ -13,7 +13,7 @@ It covers:
 - Minimum local setup (backend + frontend)
 - Optional services: PostgreSQL, Redis, SMTP
 - Database migrations (PostgreSQL and SQLite paths)
-- Running backend and frontend tests
+- Running backend and frontend tests ([docs/TESTING.md](docs/TESTING.md) has the exact commands)
 - OpenAPI maintenance (`cd backend && npm run openapi:export` and `npm run api:validate` - see [backend/docs/openapi.md](backend/docs/openapi.md))
 - Queue worker setup and expectations
 - Frontend E2E tests with Playwright
@@ -22,7 +22,7 @@ It covers:
 - Common setup failures and fixes
 - Commit message and changelog automation
 
-For a quick overview of the API contract see [API.md](API.md). Background services and troubleshooting are covered in [docs/OPERATIONS.md](docs/OPERATIONS.md). Feature flags are summarized in [docs/FEATURE_FLAGS.md](docs/FEATURE_FLAGS.md), and Soroban event shapes for the indexer are in [docs/CONTRACT_EVENTS.md](docs/CONTRACT_EVENTS.md).
+For a quick overview of the API contract see [docs/API.md](docs/API.md). Background services and troubleshooting are covered in [docs/OPERATIONS.md](docs/OPERATIONS.md). Feature flags are summarized in [docs/FEATURE_FLAGS.md](docs/FEATURE_FLAGS.md), and Soroban event shapes for the indexer are in [docs/CONTRACT_EVENTS.md](docs/CONTRACT_EVENTS.md).
 
 **For Maintainers:** See [docs/TRIAGE.md](docs/TRIAGE.md) for issue and PR triage procedures.
 
@@ -65,12 +65,8 @@ We provide templates for common contribution types:
 
 This repository uses [gitleaks](https://github.com/gitleaks/gitleaks) to prevent secrets from being committed.
 
-GitHub Actions enforces the same `.gitleaks.toml` policy in both the
-`Secret Scan` workflow and the `Pre-commit` workflow. The latter executes the
-entire `.pre-commit-config.yaml` on every pull request and push to `main`, so
-the configuration is a required automated check rather than an optional local
-convention. Lighthouse budgets in `.lighthouserc.json` are enforced by the
-path-scoped `Lighthouse CI` workflow whenever frontend or budget files change.
+The `Secret Scan` workflow enforces the same `.gitleaks.toml` policy on every
+pull request and push.
 
 ### Local pre-commit hook
 
@@ -100,6 +96,9 @@ The allowlist lives in `.gitleaks.toml`. If a false positive is confirmed, add a
 
 If you're a maintainer, see the [Maintainer Triage Guide](docs/TRIAGE.md) for how to label, prioritize, and respond to issues and pull requests.
 
+## Commit messages and the changelog
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/). The type decides where a change appears in the changelog:
 
 - `feat(api): add new endpoint` -> Features
 - `fix(auth): resolve token issue` -> Bug Fixes

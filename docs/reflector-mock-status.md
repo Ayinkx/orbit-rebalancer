@@ -11,7 +11,7 @@ The local Reflector oracle mock service is already fully implemented. All accept
 - **Service:** `deployment/docker-compose.yml` (lines 82-102) - `reflector-mock` container on port 8080
 - **Server:** `deployment/reflector-mock/server.js` - Node.js HTTP server with CoinGecko-compatible endpoints
 - **Backend:** Defaults to `http://reflector-mock:8080` via `REFLECTOR_SERVICE_URL`
-- **Docs:** `README_local.md` (lines 94-124) - Complete usage instructions
+- **Docs:** the usage section below
 - **Contracts:** `contracts/Makefile` - Uses `REFLECTOR_ADDRESS` with fallback
 
 ## Usage

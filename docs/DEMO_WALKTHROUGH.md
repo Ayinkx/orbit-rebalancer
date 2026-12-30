@@ -351,7 +351,7 @@ Buy 50 USDC worth of BTC (increase from 23% to 25%)
 - Email addresses are stored securely
 - Unsubscribe link included in all emails
 - Webhook URLs are validated before saving
-- See [Privacy Policy](../PRIVACY_POLICY.md) for details
+- See [Privacy and consent](PRIVACY_CONSENT_ALIGNMENT.md) for details
 
 **Screenshot Location:** `docs/screenshots/08-notification-settings.png`
 

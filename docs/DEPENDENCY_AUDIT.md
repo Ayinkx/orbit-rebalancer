@@ -31,5 +31,5 @@ Required fields for a waiver:
 Waivers should be periodically reviewed to ensure they are still applicable and that a fix hasn't become available.
 
 ## Related Files
-- `.github/workflows/dep-scan.yml`
+- `.github/workflows/npm-audit.yml`
 - `.github/audit-waivers.json`

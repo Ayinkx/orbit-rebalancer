@@ -106,7 +106,7 @@ The contract ABI describes the exposed smart contract functions, parameter types
 
 ### OpenAPI / API contract
 The backend exposes a versioned REST API under `/api/v1/*`.
-- `API.md` explains how to use the endpoints.
+- `docs/API.md` explains how to use the endpoints.
 - `backend/docs/openapi.md` explains how the OpenAPI spec is generated and maintained.
 
 ### Wallet integration
@@ -177,7 +177,7 @@ Read this glossary, then follow these steps for a local contributor workflow:
 2. Open `docs/CONTRIBUTING.md` and complete the local install steps.
 3. If you are working on contract behavior, read `contracts/CONTRACT_ABI.md` and use the glossary to understand terms like `rebalance_threshold`, `slippage_tolerance`, and `portfolio_id`.
 4. Start backend and frontend servers.
-5. Use the API examples in `README.md` or `API.md` to create a portfolio, check its status, and run a rebalance.
+5. Use the API examples in `README.md` or `docs/API.md` to create a portfolio, check its status, and run a rebalance.
 
 ### Sample portfolio creation example
 
@@ -200,7 +200,7 @@ POST /api/v1/portfolio
 ### Sample contract initialization example
 
 ```bash
-soroban contract invoke \
+stellar contract invoke \
   --id YOUR_CONTRACT_ID \
   --source deployer \
   --network testnet \
@@ -212,7 +212,7 @@ soroban contract invoke \
 ## Maintenance notes
 
 - Update this glossary whenever a new contract function, API field, or UI term is introduced.
-- If `contracts/CONTRACT_ABI.md` or `API.md` changes, add or revise glossary definitions to keep the docs aligned.
+- If `contracts/CONTRACT_ABI.md` or `docs/API.md` changes, add or revise glossary definitions to keep the docs aligned.
 - Keep the examples in this file in sync with the actual API request/response shapes and contract initialization commands.
 - If a term moves from backend-only to shared UI/contract usage, make sure the glossary definition reflects both sides.
 - Update the **Last verified** block whenever you audit or correct the glossary.
@@ -229,6 +229,6 @@ soroban contract invoke \
 - [Contract ABI reference](../contracts/CONTRACT_ABI.md)
 - [Soroban Cookbook](soroban-cookbook.md)
 - [Contract deployment checklist](CONTRACT_DEPLOYMENT_CHECKLIST.md)
-- [API reference](../API.md)
+- [API reference](API.md)
 - [Rebalancing Strategies](REBALANCING_STRATEGIES.md)
 - [Disconnected Wallet Behavior](DISCONNECTED_WALLET_BEHAVIOR.md)
