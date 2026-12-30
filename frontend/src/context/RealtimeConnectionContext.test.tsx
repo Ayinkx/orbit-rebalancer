@@ -3,11 +3,18 @@ import {
     RealtimeConnectionProvider,
     useRealtimeConnection,
 } from './RealtimeConnectionContext'
+import { announceAuthSessionRestored, clearTokens, setTokens } from '../services/authService'
 import { RebalancerWSClient } from '../services/websocket.client'
 import React from 'react'
 import { vi, describe, it, expect, beforeEach, afterEach, Mock } from 'vitest'
 
 vi.mock('../services/websocket.client')
+
+const refresh = vi.hoisted(() => vi.fn(async () => false))
+vi.mock('../services/authService', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../services/authService')>()),
+    refresh,
+}))
 
 describe('RealtimeConnectionContext', () => {
     let mockClient: any
@@ -27,6 +34,7 @@ describe('RealtimeConnectionContext', () => {
                 send: vi.fn(),
                 setPaused: vi.fn(),
                 resume: vi.fn(),
+                restart: vi.fn(),
             }
             return mockClient
         })
@@ -39,6 +47,35 @@ describe('RealtimeConnectionContext', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
         <RealtimeConnectionProvider>{children}</RealtimeConnectionProvider>
     )
+
+    it('connects with the current session and restarts when it changes', () => {
+        clearTokens()
+        const { unmount } = renderHook(() => useRealtimeConnection(), { wrapper })
+        const getUrl = (RebalancerWSClient as Mock).mock.calls[0][0] as () => string
+        expect(new URL(getUrl()).searchParams.has('token')).toBe(false)
+
+        setTokens({ accessToken: 'session', refreshToken: 'r', expiresIn: 900, refreshExpiresIn: 900 })
+        expect(new URL(getUrl()).searchParams.get('token')).toBe('session')
+
+        announceAuthSessionRestored()
+        expect(mockClient.restart).toHaveBeenCalledOnce()
+        unmount()
+        announceAuthSessionRestored()
+        expect(mockClient.restart).toHaveBeenCalledOnce()
+        clearTokens()
+    })
+
+    it('renews an expired session once until it is connected again', () => {
+        renderHook(() => useRealtimeConnection(), { wrapper })
+        const options = (RebalancerWSClient as Mock).mock.calls[0][1]
+        options.onSignInRequired()
+        options.onSignInRequired()
+        expect(refresh).toHaveBeenCalledOnce()
+
+        act(() => mockSetState('connected'))
+        options.onSignInRequired()
+        expect(refresh).toHaveBeenCalledTimes(2)
+    })
 
     it('classifies quality correctly based on latency and disconnects', () => {
         const { result } = renderHook(() => useRealtimeConnection(), { wrapper })

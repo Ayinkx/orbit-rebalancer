@@ -8,6 +8,7 @@ import React, {
     useState,
 } from 'react'
 import { getWebSocketUrl } from '../config/api'
+import { getAccessToken, onAuthSessionRestored, refresh } from '../services/authService'
 import {
     RebalancerWSClient,
     type RealtimeConnectionState,
@@ -28,6 +29,14 @@ export type RealtimeConnectionContextValue = {
     disconnect: () => void
     send: (type: string, payload: unknown) => boolean
     addMessageListener: (listener: MessageListener) => () => void
+}
+
+/** Browsers cannot send headers with a WebSocket, so the session goes in the address. */
+function getSessionWebSocketUrl(): string {
+    const url = new URL(getWebSocketUrl())
+    const token = getAccessToken()
+    if (token) url.searchParams.set('token', token)
+    return url.toString()
 }
 
 const RealtimeConnectionContext = createContext<RealtimeConnectionContextValue | null>(null)
@@ -78,8 +87,19 @@ export function RealtimeConnectionProvider({ children }: { children: React.React
             return
         }
 
-        const client = new RebalancerWSClient(getWebSocketUrl(), {
-            onStateChange: setState,
+        let renewed = false
+        const client = new RebalancerWSClient(getSessionWebSocketUrl, {
+            onStateChange: (next) => {
+                if (next === 'connected') renewed = false
+                setState(next)
+            },
+            onSignInRequired: () => {
+                // An expired session can be renewed once. That announces a restored
+                // session, which restarts the connection below.
+                if (renewed) return
+                renewed = true
+                void refresh().catch(() => false)
+            },
             onStatusDetail: setStatusDetail,
             onReconnectInfo: setReconnectInfo,
             onMessage: (data) => {
@@ -99,6 +119,7 @@ export function RealtimeConnectionProvider({ children }: { children: React.React
         })
         clientRef.current = client
         client.connect()
+        const stopListening = onAuthSessionRestored(() => client.restart())
 
         const onVisibility = () => {
             client.setPaused(document.visibilityState === 'hidden')
@@ -113,6 +134,7 @@ export function RealtimeConnectionProvider({ children }: { children: React.React
         }, 5000)
 
         return () => {
+            stopListening()
             clearInterval(pingInterval)
             document.removeEventListener('visibilitychange', onVisibility)
             client.disconnect()

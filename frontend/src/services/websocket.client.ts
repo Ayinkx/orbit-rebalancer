@@ -1,5 +1,6 @@
 import {
     WS_PROTOCOL_VERSION,
+    WS_SUBSCRIBE_TYPE,
     WS_SUBSCRIBED_TYPE,
     WS_HEARTBEAT_TYPE,
     WS_ERROR_TYPE,
@@ -22,6 +23,13 @@ export type RebalancerWSOptions = {
     onMessage?: (data: unknown) => void
     onStatusDetail?: (detail: string | null) => void
     onReconnectInfo?: (info: RealtimeReconnectInfo | null) => void
+    /** The server closed the connection because there is no valid session. */
+    onSignInRequired?: () => void
+}
+
+/** How the backend's WebSocket closes a connection without a valid session. */
+function isSignInRequired({ code, reason }: CloseEvent): boolean {
+    return code === 1008 && /^(Authentication failed|Token expired)/.test(reason)
 }
 
 const DEFAULT_MAX_ATTEMPTS = WS_RECONNECT_MAX_ATTEMPTS
@@ -29,13 +37,14 @@ const DEFAULT_MAX_BACKOFF_MS = WS_RECONNECT_SUGGESTED_BACKOFF_MS
 
 export class RebalancerWSClient {
     private ws: WebSocket | null = null
-    private readonly url: string
+    private readonly url: string | (() => string)
     private readonly maxReconnectAttempts: number
     private readonly maxBackoffMs: number
     private readonly onStateChange?: (state: RealtimeConnectionState) => void
     private readonly onMessage?: (data: unknown) => void
     private readonly onStatusDetail?: (detail: string | null) => void
     private readonly onReconnectInfo?: (info: RealtimeReconnectInfo | null) => void
+    private readonly onSignInRequired?: () => void
 
     private intentionalClose = false
     private pausedByVisibility = false
@@ -43,7 +52,8 @@ export class RebalancerWSClient {
     private reconnectCycles = 0
     private pendingRetryMs: number | null = null
 
-    constructor(url: string, options: RebalancerWSOptions = {}) {
+    /** Pass a function when the address changes, for example with the session. */
+    constructor(url: string | (() => string), options: RebalancerWSOptions = {}) {
         this.url = url
         this.maxReconnectAttempts = options.maxReconnectAttempts ?? DEFAULT_MAX_ATTEMPTS
         this.maxBackoffMs = options.maxBackoffMs ?? DEFAULT_MAX_BACKOFF_MS
@@ -51,6 +61,7 @@ export class RebalancerWSClient {
         this.onMessage = options.onMessage
         this.onStatusDetail = options.onStatusDetail
         this.onReconnectInfo = options.onReconnectInfo
+        this.onSignInRequired = options.onSignInRequired
     }
 
     private setState(state: RealtimeConnectionState): void {
@@ -121,20 +132,24 @@ export class RebalancerWSClient {
             this.emitReconnectInfo(delay)
         }
 
+        let ws: WebSocket
         try {
-            this.ws = new WebSocket(this.url)
+            ws = new WebSocket(typeof this.url === 'function' ? this.url() : this.url)
         } catch {
             this.onStatusDetail?.('Failed to open WebSocket')
             this.scheduleReconnect()
             return
         }
 
-        this.ws.onopen = () => {
-            this.reconnectCycles = 0
+        this.ws = ws
 
+        ws.onopen = () => {
+            this.reconnectCycles = 0
+            // The server sends updates only to connections that ask for them.
+            this.send(WS_SUBSCRIBE_TYPE, {})
         }
 
-        this.ws.onmessage = (event) => {
+        ws.onmessage = (event) => {
             try {
                 const data = JSON.parse(event.data as string) as Record<string, unknown>
 
@@ -164,14 +179,19 @@ export class RebalancerWSClient {
             }
         }
 
-        this.ws.onerror = () => {
+        ws.onerror = () => {
             this.onStatusDetail?.('WebSocket error')
         }
 
-        this.ws.onclose = () => {
+        ws.onclose = (event) => {
+            // A connection that was replaced or closed on purpose has nothing to report.
+            if (this.ws !== ws) return
             this.ws = null
-            if (this.intentionalClose) {
-                this.setState('disconnected')
+            if (isSignInRequired(event)) {
+                // Trying again cannot help until the user signs in.
+                this.onStatusDetail?.('Sign in to get live updates.')
+                this.setState('paused')
+                this.onSignInRequired?.()
                 return
             }
             this.scheduleReconnect()
@@ -202,6 +222,14 @@ export class RebalancerWSClient {
         this.reconnectCycles = 0
         this.clearReconnectTimer()
         this.openSocket()
+    }
+
+    /** Replaces the connection, for example because the session changed. */
+    restart(): void {
+        const previous = this.ws
+        this.ws = null
+        previous?.close()
+        this.connect()
     }
 
     resume(): void {

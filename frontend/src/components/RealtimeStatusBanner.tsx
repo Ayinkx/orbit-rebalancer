@@ -3,7 +3,7 @@ import { Radio, WifiOff, RefreshCw } from 'lucide-react'
 import { useRealtimeConnection } from '../context/RealtimeConnectionContext'
 
 const RealtimeStatusBanner: React.FC = () => {
-    const { state, reconnect, reconnectInfo } = useRealtimeConnection()
+    const { state, statusDetail, reconnect, reconnectInfo } = useRealtimeConnection()
 
     if (state === 'connected') {
         return (
@@ -29,7 +29,7 @@ const RealtimeStatusBanner: React.FC = () => {
                   ? `Reconnecting (${reconnectInfo.attempt}/${reconnectInfo.maxAttempts})\u2026`
                   : 'Reconnecting to live updates\u2026'
               : state === 'paused'
-                ? 'Live updates paused'
+                ? statusDetail ?? 'Live updates paused'
                 : 'Live updates disconnected'
 
     const barClass =
