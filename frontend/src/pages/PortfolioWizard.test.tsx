@@ -53,12 +53,6 @@ vi.mock('../config/api', () => ({
   },
 }));
 
-vi.mock('../utils/walletManager', () => ({
-  walletManager: {
-    signTransaction: vi.fn().mockResolvedValue('signed-mock-xdr'),
-  },
-}));
-
 // In-memory draft storage to avoid broken localStorage in jsdom
 const mockDraft = { current: null as any };
 vi.mock('../utils/wizardDraft', () => ({
@@ -167,9 +161,9 @@ describe('PortfolioWizard Page', () => {
     fireEvent.change(screen.getByLabelText(/interval \(days\)/i), { target: { value: '14' } });
     fireEvent.change(screen.getByLabelText(/start date/i), { target: { value: '2026-09-01' } });
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    expect(screen.getByText('Step 5: Review & Sign')).toBeInTheDocument();
+    expect(screen.getByText('Step 5: Review')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /sign with freighter/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create portfolio/i }));
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith(expect.objectContaining({
         strategy: 'dca',
@@ -199,7 +193,7 @@ describe('PortfolioWizard Page', () => {
     expect(amount).toHaveValue('250.5');
     fireEvent.click(screen.getByRole('button', { name: /confirm amount/i }));
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    fireEvent.click(screen.getByRole('button', { name: /sign with freighter/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create portfolio/i }));
     await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
     expect(mockMutateAsync).toHaveBeenCalledWith(expect.objectContaining({
       strategyConfig: expect.objectContaining({ dcaAmount: 250.5, dcaIntervalDays: 14 }),
@@ -241,14 +235,14 @@ describe('PortfolioWizard Page', () => {
     fireEvent.change(amount, { target: { value: '0,0000001' } });
     expect(amount).toHaveAttribute('aria-invalid', 'false');
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    fireEvent.click(screen.getByRole('button', { name: /sign with freighter/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create portfolio/i }));
     await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledWith(expect.objectContaining({
       strategyConfig: expect.objectContaining({ dcaAmount: 0.0000001 }),
     })));
     await i18n.changeLanguage('en');
   });
 
-  it('shows summary and signs using Freighter in Step 4 and shows success in Step 5', async () => {
+  it('shows summary in Step 4, creates the portfolio and shows success in Step 5', async () => {
     mockMutateAsync.mockResolvedValue({ id: 'portfolio-123' });
     mockPost.mockResolvedValue({ hash: 'share-abc' });
 
@@ -261,10 +255,10 @@ describe('PortfolioWizard Page', () => {
     // Step 3 -> Step 4
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
 
-    expect(screen.getByText('Step 4: Review & Sign')).toBeInTheDocument();
+    expect(screen.getByText('Step 4: Review')).toBeInTheDocument();
     expect(screen.getByText('Wallet Connected')).toBeInTheDocument();
 
-    const signButton = screen.getByRole('button', { name: /sign with freighter/i });
+    const signButton = screen.getByRole('button', { name: /create portfolio/i });
     fireEvent.click(signButton);
 
     await waitFor(() => {

@@ -52,8 +52,8 @@ test.describe('PortfolioWizard Accessibility & Keyboard Flow', () => {
     await nextBtn.focus();
     await page.keyboard.press('Enter');
 
-    // --- STEP 4: Review & Sign ---
-    await expect(page.getByRole('heading', { name: /Step 4: Review & Sign/i })).toBeVisible();
+    // --- STEP 4: Review ---
+    await expect(page.getByRole('heading', { name: /Step 4: Review/i })).toBeVisible();
     await runAxeScan(page, 'Wizard Step 4');
 
     // Mock the portfolio creation endpoint
@@ -72,9 +72,9 @@ test.describe('PortfolioWizard Accessibility & Keyboard Flow', () => {
       });
     });
 
-    // Keyboard activate "Sign with Freighter"
-    const signBtn = page.getByRole('button', { name: /Sign with Freighter/i });
-    await signBtn.focus();
+    // Keyboard activate "Create portfolio"
+    const createBtn = page.getByRole('button', { name: /Create portfolio/i });
+    await createBtn.focus();
     await page.keyboard.press('Enter');
 
     // --- STEP 5: Success ---

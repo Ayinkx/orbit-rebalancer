@@ -3,6 +3,7 @@
     "sessionExpiredTitle": "Sessão expirada",
     "retrySignIn": "Tentar entrar novamente",
     "reconnecting": "Reconectando…",
+    "approveSignIn": "Aprove a solicitação de entrada na sua carteira. É grátis e não pode movimentar seus fundos.",
     "dismiss": "Descartar",
     "checkingApiConfig": "Verificando configuração da API"
   },

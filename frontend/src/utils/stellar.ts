@@ -1,46 +1,29 @@
 declare global {
     interface Window {
-        freighter?: {
-            requestAccess(): Promise<{ publicKey: string }>
-            signTransaction(xdr: string, options?: any): Promise<{ signedTxXdr: string }>
-            isConnected(): Promise<boolean>
-            getNetworkDetails(): Promise<{ network: string; networkPassphrase: string }>
-        }
+        /** Set by the Freighter extension. Its functions are in @stellar/varial-sdk. */
+        freighter?: boolean
         rabet?: {
-            connect(): Promise<{ publicKey: string }>
-            sign(xdr: string, network?: string): Promise<{ signedXDR: string }>
-            isConnected(): Promise<boolean>
-            getNetwork(): Promise<string | { network: string; networkPassphrase?: string }>
+            connect(): Promise<{ publicKey?: string }>
+            sign(xdr: string, network: 'mainnet' | 'testnet'): Promise<{ xdr?: string }>
+            disconnect?: () => Promise<unknown>
         }
-        xBull?: {
-            connect(): Promise<{ publicKey: string }>
-            signTransaction(xdr: string): Promise<{ signedXDR: string }>
-            getNetwork(): Promise<string | { network: string; networkPassphrase?: string }>
+        xBullSDK?: {
+            getAddress(): Promise<{ address?: string; error?: { message: string } }>
+            signTransaction(params: {
+                xdr: string
+                opts?: { networkPassphrase?: string; address?: string }
+            }): Promise<{ signedTxXdr?: string; error?: { message: string } }>
+            getNetwork?: () => Promise<{ networkPassphrase?: string; error?: { message: string } }>
         }
-        hana?: {
-            requestAccess?: () => Promise<{ publicKey?: string } | string>
-            connect?: () => Promise<{ publicKey?: string; address?: string } | string>
-            getAddress?: () => Promise<{ address?: string; publicKey?: string } | string>
-            isConnected?: () => Promise<boolean>
-            disconnect?: () => Promise<void>
-            signTransaction?: (
-                xdr: string,
-                options?: { network?: string; networkPassphrase?: string }
-            ) => Promise<{ signedTxXdr?: string; signedXDR?: string } | string>
-            getNetwork?: () => Promise<string | { network: string; networkPassphrase?: string }>
-        }
-        stellar?: {
-            provider?: string
-            platform?: string
-            requestAccess?: () => Promise<{ publicKey?: string } | string>
-            connect?: () => Promise<{ publicKey?: string; address?: string } | string>
-            getAddress?: () => Promise<{ address?: string; publicKey?: string } | string>
-            isConnected?: () => Promise<boolean>
-            disconnect?: () => Promise<void>
-            signTransaction?: (
-                xdr: string,
-                options?: { network?: string; networkPassphrase?: string }
-            ) => Promise<{ signedTxXdr?: string; signedXDR?: string } | string>
+        hanaWallet?: {
+            stellar?: {
+                getPublicKey(): Promise<string>
+                signTransaction(params: {
+                    xdr: string
+                    accountToSign?: string
+                    networkPassphrase?: string
+                }): Promise<string>
+            }
         }
         lobstr?: {
             requestAccess(): Promise<{ publicKey: string }>

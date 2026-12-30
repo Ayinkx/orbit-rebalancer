@@ -3,6 +3,7 @@
     "sessionExpiredTitle": "Session expirée",
     "retrySignIn": "Réessayer la connexion",
     "reconnecting": "Reconnexion…",
+    "approveSignIn": "Approuvez la demande de connexion dans votre portefeuille. Elle est gratuite et ne peut pas déplacer vos fonds.",
     "dismiss": "Fermer",
     "checkingApiConfig": "Vérification de la configuration de l'API"
   },

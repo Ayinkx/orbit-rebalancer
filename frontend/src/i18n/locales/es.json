@@ -3,6 +3,7 @@
     "sessionExpiredTitle": "Sesión expirada",
     "retrySignIn": "Reintentar inicio de sesión",
     "reconnecting": "Reconectando…",
+    "approveSignIn": "Aprueba la solicitud de inicio de sesión en tu billetera. Es gratis y no puede mover tus fondos.",
     "dismiss": "Descartar",
     "checkingApiConfig": "Verificando configuración de API"
   },

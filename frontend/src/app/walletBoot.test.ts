@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { SignInError } from '../services/authService'
 import { WalletError } from '../utils/walletAdapters'
 import {
+    describeSignInError,
     isAuthServiceUnavailable,
     runWalletConnectBoot,
     resolveConsentAcceptedNavigation,
@@ -18,6 +20,22 @@ describe('isAuthServiceUnavailable', () => {
 
     it('treats other errors as hard failures', () => {
         expect(isAuthServiceUnavailable(new Error('Invalid signature'))).toBe(false)
+    })
+})
+
+describe('describeSignInError', () => {
+    it('tells the user they declined', () => {
+        expect(describeSignInError(new WalletError('no', 'USER_DECLINED', 'freighter'))).toMatch(/you declined/i)
+    })
+
+    it('passes on reasons the user can act on', () => {
+        expect(describeSignInError(new SignInError('The sign-in request expired. Request a new one.', 'CHALLENGE_EXPIRED')))
+            .toMatch(/request expired/i)
+        expect(describeSignInError(new WalletError('Network mismatch.', 'NETWORK_MISMATCH', 'xbull'))).toMatch(/network mismatch/i)
+    })
+
+    it('does not show internal errors', () => {
+        expect(describeSignInError(new TypeError('x is undefined'))).not.toMatch(/undefined/)
     })
 })
 

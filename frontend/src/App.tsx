@@ -10,8 +10,9 @@ import ConsentGate from './components/ConsentGate'
 import { trackPageView, trackEvent } from './analytics'
 import { walletManager } from './utils/walletManager'
 import { WalletError } from './utils/walletAdapters'
-import { login as authLogin } from './services/authService'
+import { clearTokens, login as authLogin } from './services/authService'
 import {
+    describeSignInError,
     isAuthServiceUnavailable,
     resolveConsentAcceptedNavigation,
     runWalletReconnectBoot,
@@ -70,6 +71,7 @@ function App() {
     const [error, setError] = useState<string | null>(null)
     const [sessionRecovery, setSessionRecovery] = useState<string | null>(null)
     const [sessionRecoverySource, setSessionRecoverySource] = useState<string | null>(null)
+    const [awaitingSignature, setAwaitingSignature] = useState(false)
     const [isRecoveringSession, setIsRecoveringSession] = useState(false)
     const { notices, loadError, loading: readinessLoading, bootReady } = useReadinessReport()
     
@@ -218,12 +220,15 @@ function App() {
         }
     }
 
+    const signIn = (pk: string) =>
+        authLogin(pk, () => setAwaitingSignature(true)).finally(() => setAwaitingSignature(false))
+
     const applyAuthenticatedWallet = async (pk: string, navigateToDashboard: boolean) => {
         setIsConnecting(true)
         setError(null)
         try {
             try {
-                await authLogin(pk)
+                await signIn(pk)
             } catch (authErr: unknown) {
                 if (isAuthServiceUnavailable(authErr)) {
                     // Auth service not configured – soft fail, allow access.
@@ -232,10 +237,7 @@ function App() {
                     // Hard auth failure: wallet is connected but the backend rejected
                     // authentication. Do NOT navigate to the dashboard.
                     console.error('Auth login failed during wallet connect:', authErr)
-                    setError(
-                        'Wallet connected but authentication failed. ' +
-                        'Please try reconnecting your wallet.'
-                    )
+                    setError(describeSignInError(authErr))
                     return false
                 }
             }
@@ -257,7 +259,7 @@ function App() {
         const result = await runWalletReconnectBoot({
             reconnect: () => walletManager.reconnect(),
             checkConsent,
-            authLogin,
+            authLogin: signIn,
             getAutoReconnect: () => walletManager.getAutoReconnect(),
         })
 
@@ -315,6 +317,8 @@ function App() {
         }
 
         setIsRecoveringSession(true)
+        // The server turned the stored session down, so ask the wallet for a new one.
+        clearTokens()
         try {
             const success = await applyAuthenticatedWallet(pk, false)
             if (success) {
@@ -330,13 +334,12 @@ function App() {
         setPendingConsentPublicKey(pk)
     }
 
-    const handleConsentAccepted = () => {
+    const handleConsentAccepted = async () => {
         const next = resolveConsentAcceptedNavigation(pendingConsentPublicKey)
-        if (next) {
-            setPublicKey(next.publicKey)
-            setPendingConsentPublicKey(null)
-            setCurrentView(next.targetView)
-        }
+        if (!next) return
+        const signedIn = await applyAuthenticatedWallet(next.publicKey, true)
+        if (!signedIn) setPublicKey(null)
+        setPendingConsentPublicKey(null)
     }
 
     const handleNavigate = (view: string, legalDocType?: LegalDocType) => {
@@ -418,6 +421,14 @@ function App() {
                     onCancel={handleCancelNetworkSwitch}
                 />
             )}
+            {awaitingSignature ? (
+                <div
+                    className="fixed left-1/2 top-4 z-[60] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 shadow-xl dark:border-blue-900 dark:bg-blue-950 dark:text-blue-50"
+                    role="status"
+                >
+                    {appCopy.approveSignIn}
+                </div>
+            ) : null}
             <Onboarding />
             <OnboardingChecklist publicKey={publicKey} onNavigate={handleNavigate} />
             {sessionRecovery ? (

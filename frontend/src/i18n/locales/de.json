@@ -3,6 +3,7 @@
     "sessionExpiredTitle": "Sitzung abgelaufen",
     "retrySignIn": "Anmeldung erneut versuchen",
     "reconnecting": "Verbindung wird wiederhergestellt…",
+    "approveSignIn": "Bestätige die Anmeldeanfrage in deiner Wallet. Sie ist kostenlos und kann dein Guthaben nicht bewegen.",
     "dismiss": "Schließen",
     "checkingApiConfig": "API-Konfiguration wird geprüft"
   },

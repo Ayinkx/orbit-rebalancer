@@ -12,39 +12,11 @@
  * 3. Update docs/WALLET_TROUBLESHOOTING.md with wallet-specific quirks
  */
 
+const PUBLIC_NETWORK_PASSPHRASE = 'Public Global Stellar Network ; September 2015'
+const TESTNET_PASSPHRASE = 'Test SDF Network ; September 2015'
+
 export type WalletType = 'freighter' | 'rabet' | 'xbull' | 'hana' | 'mock'
 
-type HanaWalletApi = {
-    requestAccess?: () => Promise<{ publicKey?: string } | string>
-    connect?: () => Promise<{ publicKey?: string; address?: string } | string>
-    getAddress?: () => Promise<{ address?: string; publicKey?: string } | string>
-    isConnected?: () => Promise<boolean>
-    disconnect?: () => Promise<void>
-    signTransaction?: (
-        xdr: string,
-        options?: { network?: string; networkPassphrase?: string }
-    ) => Promise<{ signedTxXdr?: string; signedXDR?: string } | string>
-}
-
-function readPublicKey(result: unknown): string | null {
-    if (typeof result === 'string') return result
-    if (result && typeof result === 'object') {
-        const value = result as { publicKey?: unknown; address?: unknown }
-        if (typeof value.publicKey === 'string') return value.publicKey
-        if (typeof value.address === 'string') return value.address
-    }
-    return null
-}
-
-function readSignedXdr(result: unknown): string | null {
-    if (typeof result === 'string') return result
-    if (result && typeof result === 'object') {
-        const value = result as { signedTxXdr?: unknown; signedXDR?: unknown }
-        if (typeof value.signedTxXdr === 'string') return value.signedTxXdr
-        if (typeof value.signedXDR === 'string') return value.signedXDR
-    }
-    return null
-}
 export interface WalletAdapter {
     readonly name: string
     readonly type: WalletType
@@ -52,7 +24,13 @@ export interface WalletAdapter {
     connect(): Promise<string>
     isConnected(): Promise<boolean>
     disconnect(): Promise<void>
-    signTransaction(xdr: string, network?: string): Promise<string>
+    /**
+     * Asks the extension whether it is there, for wallets that leave no reliable
+     * trace on the page. Afterwards isAvailable() gives the answer.
+     */
+    detect?(): Promise<boolean>
+    /** Returns the signed transaction. `address` is the account that must sign. */
+    signTransaction(xdr: string, networkPassphrase?: string, address?: string): Promise<string>
     switchNetwork?(network: string): Promise<void>
 }
 
@@ -67,12 +45,21 @@ export class WalletError extends Error {
     }
 }
 
+/** Wallets reject with an Error, a string, or an object such as { code, message }. */
+function errorMessage(error: unknown): string {
+    if (typeof error === 'string') return error
+    const { message, error: nested } = (error ?? {}) as { message?: unknown; error?: unknown }
+    if (typeof message === 'string') return message
+    return typeof nested === 'string' ? nested : ''
+}
+
 function normalizeError(error: unknown, walletType: WalletType): WalletError {
-    const err = error instanceof Error ? error : new Error(String(error))
-    const msg = err.message.toLowerCase()
+    if (error instanceof WalletError) return error
+    const message = errorMessage(error)
+    const msg = message.toLowerCase()
 
     if (msg.includes('user') && (msg.includes('declined') || msg.includes('rejected') || msg.includes('cancel'))) {
-        return new WalletError('Connection was declined by user', 'USER_DECLINED', walletType)
+        return new WalletError('The request was declined in the wallet', 'USER_DECLINED', walletType)
     }
 
     if (msg.includes('not installed') || msg.includes('not found') || msg.includes('unavailable')) {
@@ -91,37 +78,65 @@ function normalizeError(error: unknown, walletType: WalletType): WalletError {
         return new WalletError('Popup was blocked by your browser. Please allow popups for this site and try again.', 'POPUP_BLOCKED', walletType)
     }
 
-    return new WalletError(err.message || 'Wallet connection failed', 'UNKNOWN_ERROR', walletType)
+    return new WalletError(message || 'Wallet connection failed', 'UNKNOWN_ERROR', walletType)
+}
+
+/**
+ * Freighter's official package, loaded when it is first needed. It was called
+ * @stellar/freighter-api before the wallet's new name, Varial, and talks to the
+ * extension the same way. It is CommonJS, so only the default export is reliable.
+ */
+export async function loadFreighterApi() {
+    return (await import('@stellar/varial-sdk')).default
+}
+
+/** True while the page remembers this wallet as the one the user connected. */
+function isRemembered(walletType: WalletType): boolean {
+    return localStorage.getItem('wallet_type') === walletType
 }
 
 export class FreighterAdapter implements WalletAdapter {
     readonly name = 'Freighter'
     readonly type: WalletType = 'freighter'
+    private answered = false
+    private probe: Promise<boolean> | null = null
 
     isAvailable(): boolean {
-        return typeof window !== 'undefined' && !!window.freighter
+        return typeof window !== 'undefined' && (Boolean(window.freighter) || this.answered)
+    }
+
+    async detect(): Promise<boolean> {
+        if (this.isAvailable()) return true
+        // The package waits two seconds for an answer, so share one question.
+        this.probe ??= loadFreighterApi()
+            .then((freighter) => freighter.isConnected())
+            .then((result) => (this.answered = Boolean(result.isConnected)))
+            .catch(() => false)
+            .finally(() => {
+                this.probe = null
+            })
+        return this.probe
     }
 
     async connect(): Promise<string> {
-        if (!this.isAvailable()) {
+        if (!(await this.detect())) {
             throw new WalletError('Freighter wallet is not installed', 'WALLET_NOT_INSTALLED', this.type)
         }
 
         try {
-            const result = await window.freighter!.requestAccess()
-            if (!result?.publicKey) {
-                throw new Error('No public key returned')
-            }
-            return result.publicKey
+            const { address, error } = await (await loadFreighterApi()).requestAccess()
+            if (error) throw error
+            if (!address) throw new Error('No public key returned')
+            return address
         } catch (error) {
             throw normalizeError(error, this.type)
         }
     }
 
     async isConnected(): Promise<boolean> {
-        if (!this.isAvailable()) return false
+        if (!(await this.detect())) return false
         try {
-            return await window.freighter!.isConnected()
+            return (await (await loadFreighterApi()).isAllowed()).isAllowed
         } catch {
             return false
         }
@@ -130,17 +145,17 @@ export class FreighterAdapter implements WalletAdapter {
     async disconnect(): Promise<void> {
     }
 
-    async signTransaction(xdr: string, network?: string): Promise<string> {
-        if (!this.isAvailable()) {
+    async signTransaction(xdr: string, networkPassphrase?: string, address?: string): Promise<string> {
+        if (!(await this.detect())) {
             throw new WalletError('Freighter wallet is not installed', 'WALLET_NOT_INSTALLED', this.type)
         }
 
         try {
-            const result = await window.freighter!.signTransaction(xdr, { network })
-            if (!result?.signedTxXdr) {
-                throw new Error('No signed transaction returned')
-            }
-            return result.signedTxXdr
+            const freighter = await loadFreighterApi()
+            const { signedTxXdr, error } = await freighter.signTransaction(xdr, { networkPassphrase, address })
+            if (error) throw error
+            if (!signedTxXdr) throw new Error('No signed transaction returned')
+            return signedTxXdr
         } catch (error) {
             throw normalizeError(error, this.type)
         }
@@ -152,48 +167,41 @@ export class RabetAdapter implements WalletAdapter {
     readonly type: WalletType = 'rabet'
 
     isAvailable(): boolean {
-        return typeof window !== 'undefined' && !!window.rabet
+        return typeof window !== 'undefined' && Boolean(window.rabet)
     }
 
     async connect(): Promise<string> {
-        if (!this.isAvailable()) {
+        if (!window.rabet) {
             throw new WalletError('Rabet wallet is not installed', 'WALLET_NOT_INSTALLED', this.type)
         }
 
         try {
-            const result = await window.rabet!.connect()
-            if (!result?.publicKey) {
-                throw new Error('No public key returned')
-            }
-            return result.publicKey
+            const { publicKey } = await window.rabet.connect()
+            if (!publicKey) throw new Error('No public key returned')
+            return publicKey
         } catch (error) {
             throw normalizeError(error, this.type)
         }
     }
 
     async isConnected(): Promise<boolean> {
-        if (!this.isAvailable()) return false
-        try {
-            return await window.rabet!.isConnected()
-        } catch {
-            return false
-        }
+        return this.isAvailable() && isRemembered(this.type)
     }
 
     async disconnect(): Promise<void> {
+        await window.rabet?.disconnect?.()
     }
 
-    async signTransaction(xdr: string, network?: string): Promise<string> {
-        if (!this.isAvailable()) {
+    async signTransaction(xdr: string, networkPassphrase?: string): Promise<string> {
+        if (!window.rabet) {
             throw new WalletError('Rabet wallet is not installed', 'WALLET_NOT_INSTALLED', this.type)
         }
 
         try {
-            const result = await window.rabet!.sign(xdr, network)
-            if (!result?.signedXDR) {
-                throw new Error('No signed transaction returned')
-            }
-            return result.signedXDR
+            const network = networkPassphrase === PUBLIC_NETWORK_PASSPHRASE ? 'mainnet' : 'testnet'
+            const { xdr: signedXdr } = await window.rabet.sign(xdr, network)
+            if (!signedXdr) throw new Error('No signed transaction returned')
+            return signedXdr
         } catch (error) {
             throw normalizeError(error, this.type)
         }
@@ -205,43 +213,44 @@ export class XBullAdapter implements WalletAdapter {
     readonly type: WalletType = 'xbull'
 
     isAvailable(): boolean {
-        return typeof window !== 'undefined' && !!window.xBull
+        return typeof window !== 'undefined' && Boolean(window.xBullSDK)
     }
 
     async connect(): Promise<string> {
-        if (!this.isAvailable()) {
+        if (!window.xBullSDK) {
             throw new WalletError('xBull wallet is not installed', 'WALLET_NOT_INSTALLED', this.type)
         }
 
         try {
-            const result = await window.xBull!.connect()
-            if (!result?.publicKey) {
-                throw new Error('No public key returned')
-            }
-            return result.publicKey
+            const { address, error } = await window.xBullSDK.getAddress()
+            if (error) throw error
+            if (!address) throw new Error('No public key returned')
+            return address
         } catch (error) {
             throw normalizeError(error, this.type)
         }
     }
 
     async isConnected(): Promise<boolean> {
-        return this.isAvailable() && localStorage.getItem('wallet_type') === 'xbull'
+        return this.isAvailable() && isRemembered(this.type)
     }
 
     async disconnect(): Promise<void> {
     }
 
-    async signTransaction(xdr: string): Promise<string> {
-        if (!this.isAvailable()) {
+    async signTransaction(xdr: string, networkPassphrase?: string, address?: string): Promise<string> {
+        if (!window.xBullSDK) {
             throw new WalletError('xBull wallet is not installed', 'WALLET_NOT_INSTALLED', this.type)
         }
 
         try {
-            const result = await window.xBull!.signTransaction(xdr)
-            if (!result?.signedXDR) {
-                throw new Error('No signed transaction returned')
-            }
-            return result.signedXDR
+            const { signedTxXdr, error } = await window.xBullSDK.signTransaction({
+                xdr,
+                opts: { networkPassphrase, address },
+            })
+            if (error) throw error
+            if (!signedTxXdr) throw new Error('No signed transaction returned')
+            return signedTxXdr
         } catch (error) {
             throw normalizeError(error, this.type)
         }
@@ -252,39 +261,19 @@ export class HanaAdapter implements WalletAdapter {
     readonly name = 'Hana'
     readonly type: WalletType = 'hana'
 
-    private getProvider(): HanaWalletApi | null {
-        if (typeof window === 'undefined') return null
-        const hana = (window as any).hana
-        if (hana) return hana
-
-        const stellar = (window as any).stellar
-        const provider = String(stellar?.provider ?? '').toLowerCase()
-        const platform = String(stellar?.platform ?? '').toLowerCase()
-        return provider.includes('hana') || platform.includes('hana') ? stellar : null
-    }
-
     isAvailable(): boolean {
-        return this.getProvider() !== null
+        return typeof window !== 'undefined' && Boolean(window.hanaWallet?.stellar)
     }
 
     async connect(): Promise<string> {
-        const provider = this.getProvider()
-        if (!provider) {
+        const hana = window.hanaWallet?.stellar
+        if (!hana) {
             throw new WalletError('Hana wallet is not installed', 'WALLET_NOT_INSTALLED', this.type)
         }
 
         try {
-            const result = provider.connect
-                ? await provider.connect()
-                : provider.requestAccess
-                    ? await provider.requestAccess()
-                    : provider.getAddress
-                        ? await provider.getAddress()
-                        : null
-            const publicKey = readPublicKey(result)
-            if (!publicKey) {
-                throw new Error('No public key returned')
-            }
+            const publicKey = await hana.getPublicKey()
+            if (!publicKey) throw new Error('No public key returned')
             return publicKey
         } catch (error) {
             throw normalizeError(error, this.type)
@@ -292,37 +281,21 @@ export class HanaAdapter implements WalletAdapter {
     }
 
     async isConnected(): Promise<boolean> {
-        const provider = this.getProvider()
-        if (!provider) return false
-        if (provider.isConnected) {
-            try {
-                return await provider.isConnected()
-            } catch {
-                return false
-            }
-        }
-        return localStorage.getItem('wallet_type') === this.type
+        return this.isAvailable() && isRemembered(this.type)
     }
 
     async disconnect(): Promise<void> {
-        const provider = this.getProvider()
-        if (provider?.disconnect) {
-            await provider.disconnect()
-        }
     }
 
-    async signTransaction(xdr: string, network?: string): Promise<string> {
-        const provider = this.getProvider()
-        if (!provider?.signTransaction) {
+    async signTransaction(xdr: string, networkPassphrase?: string, address?: string): Promise<string> {
+        const hana = window.hanaWallet?.stellar
+        if (!hana) {
             throw new WalletError('Hana wallet is not installed', 'WALLET_NOT_INSTALLED', this.type)
         }
 
         try {
-            const result = await provider.signTransaction(xdr, { network, networkPassphrase: network })
-            const signedXdr = readSignedXdr(result)
-            if (!signedXdr) {
-                throw new Error('No signed transaction returned')
-            }
+            const signedXdr = await hana.signTransaction({ xdr, networkPassphrase, accountToSign: address })
+            if (!signedXdr) throw new Error('No signed transaction returned')
             return signedXdr
         } catch (error) {
             throw normalizeError(error, this.type)
@@ -330,35 +303,36 @@ export class HanaAdapter implements WalletAdapter {
     }
 }
 
+/** A test wallet with a fixed, publicly known key. It only exists in end-to-end runs. */
 export class MockAdapter implements WalletAdapter {
     readonly name = 'Mock Wallet (Test)'
     readonly type: WalletType = 'mock'
-    private connected = false;
 
-    // Fixed dummy keypair for deterministic E2E testing
-    private readonly mockPublicKey = 'GA2C5RFPE6GCKIG3EQRUUYYTQ27WXYVHTP73HZY4MDF4M7Q2W4M2OWH7'
+    private async keypair() {
+        const { Keypair } = await import('@stellar/stellar-sdk')
+        return Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(7))
+    }
 
     isAvailable(): boolean {
         return import.meta.env.VITE_E2E_MOCK_WALLET === 'true'
     }
 
     async connect(): Promise<string> {
-        this.connected = true;
-        return this.mockPublicKey;
+        return (await this.keypair()).publicKey()
     }
 
     async isConnected(): Promise<boolean> {
-        return this.connected;
+        return isRemembered(this.type)
     }
 
     async disconnect(): Promise<void> {
-        this.connected = false;
     }
 
-    async signTransaction(xdr: string): Promise<string> {
-        // Return a dummy signed XDR payload. For true integration tests,
-        // we might actually sign with a testnet secret key here.
-        return xdr; 
+    async signTransaction(xdr: string, networkPassphrase = TESTNET_PASSPHRASE): Promise<string> {
+        const { Transaction } = await import('@stellar/stellar-sdk')
+        const tx = new Transaction(xdr, networkPassphrase)
+        tx.sign(await this.keypair())
+        return tx.toXDR()
     }
 }
 
@@ -379,6 +353,13 @@ export function getAdapter(type: WalletType): WalletAdapter | null {
     return walletAdapters.find(a => a.type === type) || null
 }
 
+/**
+ * The wallets known to be installed right now. Wallets that have to be asked are
+ * asked in the background, so a later call can include them.
+ */
 export function getAvailableAdapters(): WalletAdapter[] {
+    walletAdapters.forEach(a => {
+        if (!a.isAvailable()) void a.detect?.()
+    })
     return walletAdapters.filter(a => a.isAvailable())
 }

@@ -144,25 +144,25 @@ export const WalletSelector: React.FC<WalletSelectorProps> = ({ onConnect, onErr
         const configuredNetwork = getConfiguredNetwork()
         const walletName = availableWallets.find(w => w.type === walletType)?.name ?? 'your wallet'
 
-        const detected = await detectWalletNetwork(walletType)
-        if (detected && configuredNetwork !== 'unknown' && detected !== configuredNetwork) {
-            setNetworkMismatch({
-                configured: configuredNetwork,
-                detected,
-                walletType,
-            })
-            fail(
-                walletType,
-                `Wallet is on ${networkLabel(detected)}, but this app only accepts ${networkLabel(configuredNetwork)}. Switch your wallet to ${networkLabel(configuredNetwork)} and select it again.`,
-                false,
-            )
-            return
-        }
-
         connectingRef.current = true
-        setConnecting(walletType)
-        setStatus(`Connecting to ${walletName}. Approve the request in your wallet.`)
         try {
+            const detected = await detectWalletNetwork(walletType)
+            if (detected && configuredNetwork !== 'unknown' && detected !== configuredNetwork) {
+                setNetworkMismatch({
+                    configured: configuredNetwork,
+                    detected,
+                    walletType,
+                })
+                fail(
+                    walletType,
+                    `Wallet is on ${networkLabel(detected)}, but this app only accepts ${networkLabel(configuredNetwork)}. Switch your wallet to ${networkLabel(configuredNetwork)} and select it again.`,
+                    false,
+                )
+                return
+            }
+
+            setConnecting(walletType)
+            setStatus(`Connecting to ${walletName}. Approve the request in your wallet.`)
             const publicKey = await walletManager.connect(walletType as any)
             if (!mountedRef.current) {
                 // The dialog was closed while the wallet prompt was open: the user

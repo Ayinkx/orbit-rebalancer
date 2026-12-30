@@ -52,7 +52,7 @@ See where the Orbit Rebalancer is headed!
 | :--- | :--- |
 | Multi-hop swaps in the contract | Mobile app |
 | Limit orders in the contract | Team portfolios with roles |
-| Wallet-signed sign-in from the web app | Lending integration |
+| Sign-in for multi-signature accounts | Lending integration |
 
 **[View detailed roadmap →](docs/ROADMAP.md)**
 
@@ -188,7 +188,7 @@ docker compose -f deployment/docker-compose.yml up --build -d
 
 New to the platform? The [visual demo walkthrough](docs/DEMO_WALKTHROUGH.md) shows each step with screenshots.
 
-1. Connect your Stellar wallet.
+1. Connect your Stellar wallet and approve the sign-in request. It is free and cannot move funds.
 2. Create a portfolio and set target allocations. They must add up to 100%, with at most 10 assets.
 3. Choose a rebalance threshold between 1% and 50%.
 4. Preview a rebalance with a dry run, then execute it.

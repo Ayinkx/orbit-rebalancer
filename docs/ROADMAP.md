@@ -10,7 +10,8 @@ These features were previously listed as planned or in progress and are now impl
 |---------|-------------|----------------|
 | Core rebalancing algorithm | Threshold-triggered rebalancing with drift and cooldown checks | `contracts/src/portfolio.rs`, `backend/src/services/rebalancing.ts` |
 | Reflector oracle integration | Real-time price feeds with caching and API fallbacks | `backend/src/services/reflector.ts`, `contracts/src/oracle.rs` |
-| Wallet connection support | Freighter / Rabet / xBull connection and signing | `frontend/src/utils/walletManager.ts`, `frontend/src/utils/walletAdapters.ts` |
+| Wallet connection support | Freighter / Rabet / xBull / Hana connection and signing | `frontend/src/utils/walletManager.ts`, `frontend/src/utils/walletAdapters.ts` |
+| Wallet-signed sign-in | Sign in from the web app by signing a SEP-10 challenge | `backend/src/services/walletLoginService.ts`, `frontend/src/services/authService.ts` |
 | Portfolio dashboard | Visual allocation and performance charts | `frontend/src/pages/Analytics.tsx`, `frontend/src/components/Dashboard.tsx` |
 | Historical reports | Rebalance history, allocation history, and export | `frontend/src/components/RebalanceHistory.tsx`, `backend/src/services/portfolioExportService.ts` |
 | Notification system | Email and webhook alerts with per-user preferences | `backend/src/services/notificationService.ts`, `docs/NOTIFICATIONS.md` |
@@ -23,7 +24,7 @@ These features were previously listed as planned or in progress and are now impl
 | Feature | Description | Status |
 |---------|-------------|--------|
 | Soroban contract v2 | Multi-hop swaps and limit orders | Not yet implemented |
-| Wallet-signed sign-in | Sign the login challenge from the web app. The backend already verifies it (`/api/auth/challenge`, `/api/auth/login`), but the frontend does not sign yet | Not yet implemented |
+| Sign-in for multi-signature accounts | Accept the account's other signers. Today its own (master) key must sign | Not yet implemented |
 
 ## 📅 Later (3-6+ months)
 

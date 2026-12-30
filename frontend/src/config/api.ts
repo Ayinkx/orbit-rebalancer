@@ -102,7 +102,8 @@ export const API_CONFIG = {
         READINESS_HISTORY: '/readiness/history',
         ROOT: '/',
         /** Versionless auth namespace (matches backend `app.use('/api/auth', authRouter)`) */
-        AUTH_LOGIN: '/api/auth/login',
+        AUTH_CHALLENGE: '/api/auth/wallet/challenge',
+        AUTH_LOGIN: '/api/auth/wallet/login',
         AUTH_REFRESH: '/api/auth/refresh',
         AUTH_LOGOUT: '/api/auth/logout',
         PORTFOLIO: `${API_RESOURCE_ROOT}/portfolio`,

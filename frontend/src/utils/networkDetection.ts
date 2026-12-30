@@ -1,3 +1,5 @@
+import { getAdapter, loadFreighterApi } from './walletAdapters'
+
 export type StellarNetwork = 'testnet' | 'mainnet' | 'standalone' | 'futurenet' | 'unknown'
 
 /** Human-readable network names shown in prompts, banners and announcements. */
@@ -44,77 +46,45 @@ export function getConfiguredNetwork(): StellarNetwork {
   return 'testnet'
 }
 
-export async function detectFreighterNetwork(): Promise<StellarNetwork | null> {
+const DETECTION_TIMEOUT_MS = 2000
+
+/** Extensions that were switched off after the page loaded never answer. */
+function giveUpLater(): Promise<null> {
+  return new Promise((resolve) => setTimeout(() => resolve(null), DETECTION_TIMEOUT_MS))
+}
+
+async function readNetwork(
+  read: () => Promise<{ networkPassphrase?: string } | null>,
+): Promise<StellarNetwork | null> {
   try {
-    if (typeof window === 'undefined' || !window.freighter) return null
-    const details = await (window.freighter as any).getNetworkDetails()
-    if (details?.networkPassphrase) {
-      return parseStellarNetworkPassphrase(details.networkPassphrase)
-    }
-    if (details?.network) {
-      return details.network.toLowerCase() as StellarNetwork
-    }
-    return null
+    const details = await Promise.race([read(), giveUpLater()])
+    return details?.networkPassphrase ? parseStellarNetworkPassphrase(details.networkPassphrase) : null
   } catch {
     return null
   }
 }
 
-export async function detectRabetNetwork(): Promise<StellarNetwork | null> {
-  try {
-    if (typeof window === 'undefined' || !window.rabet) return null
-    const network = await (window.rabet as any).getNetwork()
-    if (typeof network === 'string') return network.toLowerCase() as StellarNetwork
-    if (network?.network) return network.network.toLowerCase() as StellarNetwork
-    if (network?.networkPassphrase) return parseStellarNetworkPassphrase(network.networkPassphrase)
-    return null
-  } catch {
-    return null
-  }
+export async function detectFreighterNetwork(): Promise<StellarNetwork | null> {
+  if (!getAdapter('freighter')?.isAvailable()) return null
+  return readNetwork(async () => (await loadFreighterApi()).getNetworkDetails())
 }
 
 export async function detectXbullNetwork(): Promise<StellarNetwork | null> {
-  try {
-    if (typeof window === 'undefined' || !window.xBull) return null
-    const network = await (window.xBull as any).getNetwork()
-    if (typeof network === 'string') return network.toLowerCase() as StellarNetwork
-    if (network?.network) return network.network.toLowerCase() as StellarNetwork
-    if (network?.networkPassphrase) return parseStellarNetworkPassphrase(network.networkPassphrase)
-    return null
-  } catch {
-    return null
-  }
+  const getNetwork = typeof window === 'undefined' ? undefined : window.xBullSDK?.getNetwork
+  return getNetwork ? readNetwork(() => getNetwork.call(window.xBullSDK)) : null
 }
 
-export async function detectHanaNetwork(): Promise<StellarNetwork | null> {
-  try {
-    if (typeof window === 'undefined' || !window.hana) return null
-    const network = await (window.hana as any).getNetwork()
-    if (typeof network === 'string') return network.toLowerCase() as StellarNetwork
-    if (network?.network) return network.network.toLowerCase() as StellarNetwork
-    if (network?.networkPassphrase) return parseStellarNetworkPassphrase(network.networkPassphrase)
-    return null
-  } catch {
-    return null
-  }
-}
-
+/**
+ * The network the wallet is on, or null when it cannot tell. Rabet and Hana have
+ * no way to ask, so with those a wrong network shows up when they sign.
+ */
 export async function detectWalletNetwork(walletType?: string): Promise<StellarNetwork | null> {
   if (walletType === 'freighter' || !walletType) {
     const freighter = await detectFreighterNetwork()
     if (freighter) return freighter
   }
-  if (walletType === 'rabet' || !walletType) {
-    const rabet = await detectRabetNetwork()
-    if (rabet) return rabet
-  }
   if (walletType === 'xbull' || !walletType) {
-    const xbull = await detectXbullNetwork()
-    if (xbull) return xbull
-  }
-  if (walletType === 'hana' || !walletType) {
-    const hana = await detectHanaNetwork()
-    if (hana) return hana
+    return detectXbullNetwork()
   }
   return null
 }

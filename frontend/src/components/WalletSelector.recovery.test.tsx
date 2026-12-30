@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
 import { WalletSelector } from './WalletSelector'
+import { detectWalletNetwork } from '../utils/networkDetection'
 
 const mockWalletManager = vi.hoisted(() => ({
   getAvailableWallets: vi.fn(),
@@ -102,6 +103,21 @@ describe('WalletSelector extension recovery', () => {
       vi.advanceTimersByTime(5000)
     })
     expect(mockWalletManager.getAvailableWallets.mock.calls.length).toBe(calls)
+  })
+
+  it('asks the wallet once when it is pressed twice during the network check', async () => {
+    let finishCheck = (_network: null) => {}
+    vi.mocked(detectWalletNetwork).mockReturnValueOnce(new Promise((resolve) => (finishCheck = resolve)))
+    mockWalletManager.getAvailableWallets.mockReturnValue([freighter])
+    mockWalletManager.connect.mockResolvedValue('GABC')
+    const onConnect = vi.fn()
+    render(<WalletSelector onConnect={onConnect} />)
+    const button = screen.getByRole('button', { name: 'Connect to Freighter' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await act(async () => finishCheck(null))
+    expect(mockWalletManager.connect).toHaveBeenCalledOnce()
+    expect(onConnect).toHaveBeenCalledOnce()
   })
 
   it('explains an extension that vanished at connect time and refreshes the list', async () => {

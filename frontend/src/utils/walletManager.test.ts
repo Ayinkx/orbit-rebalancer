@@ -7,7 +7,7 @@ describe('WalletManager', () => {
 
   beforeEach(() => {
     localStorage.clear()
-    delete (window as any).hana
+    delete window.hanaWallet
     walletManager = new WalletManager()
     vi.restoreAllMocks()
   })
@@ -112,23 +112,35 @@ describe('WalletManager', () => {
     expect(localStorage.getItem('wallet_auto_reconnect')).toBe('true')
   })
 
-  it('connects to Hana through the real adapter registry', async () => {
-    const disconnect = vi.fn().mockResolvedValue(undefined)
-    ;(window as any).hana = {
-      connect: vi.fn().mockResolvedValue({ publicKey: 'GHANA...' }),
-      isConnected: vi.fn().mockResolvedValue(true),
-      signTransaction: vi.fn().mockResolvedValue({ signedTxXdr: 'signed-xdr' }),
-      disconnect,
+  it('asks a wallet that is not visible on the page whether it is installed', async () => {
+    const mockAdapter = {
+      name: 'Freighter',
+      type: 'freighter',
+      isAvailable: vi.fn().mockReturnValue(false),
+      detect: vi.fn().mockResolvedValue(true),
+      connect: vi.fn().mockResolvedValue('GABC...'),
     }
+    vi.spyOn(adapters, 'getAdapter').mockReturnValue(mockAdapter as unknown as adapters.WalletAdapter)
 
-    const publicKey = await walletManager.connect('hana')
+    await expect(walletManager.connect('freighter')).resolves.toBe('GABC...')
 
-    expect(publicKey).toBe('GHANA...')
+    mockAdapter.detect.mockResolvedValue(false)
+    await expect(walletManager.connect('freighter')).rejects.toMatchObject({ code: 'WALLET_NOT_INSTALLED' })
+  })
+
+  it('signs with the connected account through the real adapter registry', async () => {
+    const signTransaction = vi.fn().mockResolvedValue('signed-xdr')
+    window.hanaWallet = { stellar: { getPublicKey: vi.fn().mockResolvedValue('GHANA...'), signTransaction } }
+
+    await expect(walletManager.signTransaction('tx-xdr')).rejects.toMatchObject({ code: 'NOT_CONNECTED' })
+    await expect(walletManager.connect('hana')).resolves.toBe('GHANA...')
     expect(localStorage.getItem('wallet_type')).toBe('hana')
-    await expect(walletManager.signTransaction('tx-xdr', 'PUBLIC')).resolves.toBe('signed-xdr')
-    await walletManager.disconnect()
-    expect(disconnect).toHaveBeenCalledOnce()
 
-    delete (window as any).hana
+    await expect(walletManager.signTransaction('tx-xdr', 'Some Network')).resolves.toBe('signed-xdr')
+    expect(signTransaction).toHaveBeenCalledWith({
+      xdr: 'tx-xdr',
+      networkPassphrase: 'Some Network',
+      accountToSign: 'GHANA...',
+    })
   })
 })

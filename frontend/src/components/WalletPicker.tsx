@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { walletManager } from '../utils/walletManager'
+import { getAdapter, type WalletType } from '../utils/walletAdapters'
 import { SUPPORTED_WALLETS, WalletInfo, getLastUsedWallet, setLastUsedWallet } from '../lib/wallet'
 
 interface WalletPickerProps {
@@ -23,18 +24,9 @@ export const WalletPicker: React.FC<WalletPickerProps> = ({ onConnect, onError, 
 
   const detectInstalled = (walletType: string): boolean => {
     if (typeof window === 'undefined') return false
-    switch (walletType) {
-      case 'freighter': return !!window.freighter
-      case 'rabet': return !!window.rabet
-      case 'xbull': return !!window.xBull
-      case 'hana': {
-        const stellar = window.stellar as any
-        return !!window.hana || String(stellar?.provider ?? '').toLowerCase().includes('hana') || String(stellar?.platform ?? '').toLowerCase().includes('hana')
-      }
-      case 'lobstr': return !!window.lobstr
-      case 'walletconnect': return false // Requires QR flow
-      default: return false
-    }
+    // LOBSTR and WalletConnect have no adapter yet.
+    if (walletType === 'lobstr') return !!window.lobstr
+    return Boolean(getAdapter(walletType as WalletType)?.isAvailable())
   }
 
   const handleConnect = async (wallet: WalletInfo) => {
