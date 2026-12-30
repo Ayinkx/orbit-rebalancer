@@ -21,8 +21,8 @@
 #   4. Commit the updated baseline alongside the feature change so reviewers
 #      can see the explicit size delta in the PR diff.
 #
-# The baseline below was recorded from the release build at the time this
-# check was introduced. If CI reports that the baseline is wrong on the first
-# run, update it with the value from step 2 above.
+# The baseline below is the size the Contracts job measured with Rust 1.91.1 and
+# Stellar CLI 30.1.0. Stellar testnet and mainnet refuse contracts larger than
+# 131072 bytes, so keep well below that.
 #
-BASELINE=57344
+BASELINE=67090

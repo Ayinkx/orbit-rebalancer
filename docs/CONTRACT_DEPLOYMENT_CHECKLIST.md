@@ -221,7 +221,7 @@ Use this for testing with real Stellar testnet infrastructure.
 - [ ] Verify WASM size:
   ```bash
   ls -lh target/wasm32v1-none/release/portfolio_rebalancer.wasm
-  # Should be < 256 KB
+  # Must be under 128 KB, the network limit
   ```
 
 ### Deploy
