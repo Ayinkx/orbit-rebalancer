@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { mkdirSync } from "fs";
+import { copyFileSync, existsSync, mkdirSync } from "fs";
 import { dirname, join } from "path";
 import { randomUUID, createHash } from "node:crypto";
 
@@ -9,7 +9,7 @@ import { getFeatureFlags } from "../config/featureFlags.js";
 import { logger } from "../utils/logger.js";
 import { ConflictError, BackupVerificationError } from "../types/index.js";
 
-import type { Portfolio } from "../types/index.js";
+import type { IssuerMetadata, Portfolio } from "../types/index.js";
 import {
   evaluateReflectorPriceUpdate,
   type AcceptedReflectorQuote,
@@ -844,13 +844,12 @@ export class DatabaseService {
   // ─────────────────────────────────────────────
 
   /**
-   * Checks whether a recent usable backup exists.
-   * The implementation looks for a KV entry `backup_last_success` and ensures it
-   * is within the configured TTL (default 24 hours). Adjust the logic to match
-   * your actual backup service.
+   * Refuses a destructive operation unless a backup was taken in the last
+   * 24 hours. Opt-in with `REQUIRE_RECENT_BACKUP=true`; `backup()` records the
+   * time of the last successful backup under `backup_last_success`.
    */
   private verifyBackupExists(): void {
-    if (process.env.NODE_ENV === 'test') return;
+    if (process.env.REQUIRE_RECENT_BACKUP !== 'true') return;
     try {
       const row = this.db
         .prepare<[string]>("SELECT value FROM kv_store WHERE key = ?")
@@ -1077,21 +1076,25 @@ export class DatabaseService {
     slippageTolerancePercent: number = 1,
     strategy: string = "threshold",
     strategyConfig: Record<string, unknown> = {},
+    name?: string,
+    description?: string,
+    id: string = generateId(),
   ): string {
     return this._withTiming("createPortfolio", () => {
       try {
-        const id = generateId();
         const now = new Date().toISOString();
         this.db
           .prepare(
             `
-                INSERT INTO portfolios (id, user_address, allocations, threshold, slippage_tolerance_percent, balances, total_value, created_at, last_rebalance, version, strategy, strategy_config)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                INSERT INTO portfolios (id, user_address, name, description, allocations, threshold, slippage_tolerance_percent, balances, total_value, created_at, last_rebalance, version, strategy, strategy_config)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
             `,
           )
           .run(
             id,
             userAddress,
+            name ?? null,
+            description ?? null,
             JSON.stringify(allocations),
             threshold,
             slippageTolerancePercent,
@@ -1119,9 +1122,11 @@ export class DatabaseService {
     slippageTolerancePercent: number = 1,
     strategy: string = "threshold",
     strategyConfig: Record<string, unknown> = {},
+    name?: string,
+    description?: string,
+    id: string = generateId(),
   ): string {
     try {
-      const id = generateId();
       const now = new Date().toISOString();
       const totalValue = Object.values(currentBalances).reduce(
         (sum, bal) => sum + bal,
@@ -1130,13 +1135,15 @@ export class DatabaseService {
       this.db
         .prepare(
           `
-                INSERT INTO portfolios (id, user_address, allocations, threshold, slippage_tolerance_percent, balances, total_value, created_at, last_rebalance, version, strategy, strategy_config)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                INSERT INTO portfolios (id, user_address, name, description, allocations, threshold, slippage_tolerance_percent, balances, total_value, created_at, last_rebalance, version, strategy, strategy_config)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
             `,
         )
         .run(
           id,
           userAddress,
+          name ?? null,
+          description ?? null,
           JSON.stringify(allocations),
           threshold,
           slippageTolerancePercent,
@@ -1231,39 +1238,6 @@ export class DatabaseService {
 
   getPortfolios(userAddress: string, includeArchived = false): Portfolio[] {
     return this.getUserPortfolios(userAddress, includeArchived);
-  }
-
-  archivePortfolio(id: string): boolean {
-    return this._withTiming("archivePortfolio", () => {
-      try {
-        const now = new Date().toISOString();
-        const res = this.db
-          .prepare(
-            "UPDATE portfolios SET archived_at = ? WHERE id = ? AND (archived_at IS NULL OR archived_at = '')",
-          )
-          .run(now, id);
-        return res.changes > 0;
-      } catch (err) {
-        this.logger.error(`Failed to archive portfolio '${id}': ${err}`);
-        return false;
-      }
-    });
-  }
-
-  restorePortfolio(id: string): boolean {
-    return this._withTiming("restorePortfolio", () => {
-      try {
-        const res = this.db
-          .prepare(
-            "UPDATE portfolios SET archived_at = NULL WHERE id = ? AND archived_at IS NOT NULL AND archived_at != ''",
-          )
-          .run(id);
-        return res.changes > 0;
-      } catch (err) {
-        this.logger.error(`Failed to restore portfolio '${id}': ${err}`);
-        return false;
-      }
-    });
   }
 
   /**
@@ -1402,69 +1376,6 @@ export class DatabaseService {
         return rows.map(rowToPortfolio);
       } catch (err) {
         throw new Error(`Failed to retrieve all portfolios: ${err}`);
-      }
-    });
-  }
-
-  searchPortfoliosPage(options: {
-    search?: string;
-    address?: string;
-    includeArchived?: boolean;
-    limit?: number;
-    cursor?: string;
-  }): { portfolios: Portfolio[]; nextCursor: string | null; total: number } {
-    return this._withTiming("searchPortfoliosPage", () => {
-      try {
-        const { search, address, includeArchived = false, limit = 20, cursor } = options;
-        let portfolios: Portfolio[] = [];
-        if (address) {
-          portfolios = this.getUserPortfolios(address, includeArchived);
-        } else if (search) {
-          portfolios = this.searchPortfolios(search, 1000, 0);
-        } else {
-          portfolios = this.getAllPortfolios(includeArchived);
-        }
-
-        if (search && address) {
-          const q = search.toLowerCase();
-          portfolios = portfolios.filter(
-            (p) =>
-              (p.name && p.name.toLowerCase().includes(q)) ||
-              (p.description && p.description.toLowerCase().includes(q)),
-          );
-        }
-
-        const total = portfolios.length;
-
-        portfolios.sort((a, b) => {
-          if (a.createdAt !== b.createdAt) {
-            return a.createdAt.localeCompare(b.createdAt);
-          }
-          return a.id.localeCompare(b.id);
-        });
-
-        let startIndex = 0;
-        if (cursor) {
-          const idx = portfolios.findIndex((p) => p.id === cursor);
-          if (idx !== -1) {
-            startIndex = idx + 1;
-          }
-        }
-
-        const page = portfolios.slice(startIndex, startIndex + limit);
-        const nextCursor =
-          startIndex + limit < portfolios.length && page.length > 0
-            ? page[page.length - 1].id
-            : null;
-
-        return {
-          portfolios: page,
-          nextCursor,
-          total,
-        };
-      } catch (err) {
-        this.logger.error(`Failed to search portfolios page: ${err}`);
-        return { portfolios: [], nextCursor: null, total: 0 };
       }
     });
   }
@@ -1619,13 +1530,6 @@ export class DatabaseService {
         changeKind,
       };
     });
-  }
-
-  private verifyBackupExists(): void {
-      // In production, this would check for a recent .db backup.
-      // For this implementation, we'll assume it passes or skip in test.
-      if (process.env.NODE_ENV === 'test') return;
-      // dummy implementation
   }
 
   deletePortfolio(id: string): boolean {
@@ -2495,6 +2399,17 @@ getConsent(userId: string): ConsentRecord | undefined {
     }
   }
 
+  getRebalanceHistoryCount(portfolioId: string): number {
+    return this._withTiming("getRebalanceHistoryCount", () => {
+      const row = this.db
+        .prepare<[string], { cnt: number }>(
+          "SELECT COUNT(*) AS cnt FROM rebalance_history WHERE portfolio_id = ?",
+        )
+        .get(portfolioId);
+      return row?.cnt ?? 0;
+    });
+  }
+
   getHistoryStats(): {
     totalEvents: number;
     portfolios: number;
@@ -2943,7 +2858,7 @@ getConsent(userId: string): ConsentRecord | undefined {
     });
   }
 
-  backup(backupPath?: string): string {
+  async backup(backupPath?: string): Promise<string> {
     try {
       const dbPath = process.env.DB_PATH || "./data/portfolio.db";
       const defaultBackupDir = join(dirname(dbPath), "backups");
@@ -2953,7 +2868,8 @@ getConsent(userId: string): ConsentRecord | undefined {
       const defaultBackupPath = join(defaultBackupDir, `portfolio-backup-${timestamp}.db`);
       const finalBackupPath = backupPath || defaultBackupPath;
 
-      this.db.backup(finalBackupPath);
+      await this.db.backup(finalBackupPath);
+      this.setIndexerState("backup_last_success", new Date().toISOString());
       logger.info(`[DB] Backup created successfully at ${finalBackupPath}`);
       return finalBackupPath;
     } catch (err) {

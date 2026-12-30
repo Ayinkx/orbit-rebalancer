@@ -18,7 +18,7 @@ vi.mock('../queue/connection.js', () => ({
     isRedisAvailable: async () => false,
 }))
 
-vi.mock('ioredis', () => ({ default: class { on() {} async quit() {} } }))
+vi.mock('ioredis', () => ({ Redis: class { on() {} async quit() {} } }))
 
 function item(overrides: Partial<DeadLetterItem> = {}): DeadLetterItem {
     return {

@@ -15,6 +15,7 @@ import { backtestRequestSchema, listBacktestsQuerySchema } from './validation.js
 import { logger } from '../utils/logger.js'
 import { getErrorObject } from '../utils/helpers.js'
 import { ok, fail } from '../utils/apiResponse.js'
+import { routeParam } from '../utils/routeParams.js'
 
 export const backtestRouter = Router()
 
@@ -176,9 +177,10 @@ async function executeBacktestPriceWindow(
             logger.error('[BACKTEST] Simulation failed', { recordId, error: getErrorObject(error) })
         }
 
-        return fail(res, statusCode, errorCode, errorMessage, {
-            recordId,
-            status: 'failed',
+        // `fail` strips `details` from 5xx responses, so the record id that callers
+        // need to look up the failed run travels in the response metadata.
+        return fail(res, statusCode, errorCode, errorMessage, undefined, {
+            meta: { recordId, status: 'failed' },
         })
     } finally {
         if (portfolioId) {
@@ -194,7 +196,7 @@ backtestRouter.post('/backtest', validateRequest(backtestRequestSchema), async (
 
 // GET /api/v1/backtest/:id and GET /api/backtest/:id
 backtestRouter.get('/backtest/:id', async (req: Request, res: Response) => {
-    const record = await backtestStorage.getRecord(req.params.id)
+    const record = await backtestStorage.getRecord(routeParam(req, 'id'))
     if (!record) {
         return fail(res, 404, 'NOT_FOUND', 'Backtest record not found')
     }
@@ -221,8 +223,8 @@ backtestRouter.post(
     '/portfolio/:id/backtest',
     (req: Request, _res: Response, next) => {
         req.body = req.body ?? {}
-        if (!req.body.portfolioId && req.params.id) {
-            req.body.portfolioId = req.params.id
+        if (!req.body.portfolioId && routeParam(req, 'id')) {
+            req.body.portfolioId = routeParam(req, 'id')
         }
         next()
     },
@@ -230,7 +232,7 @@ backtestRouter.post(
     async (req: Request, res: Response) => {
         return executeBacktestPriceWindow({
             ...req.body,
-            portfolioId: req.params.id,
+            portfolioId: routeParam(req, 'id'),
         }, res)
     }
 )
@@ -247,7 +249,7 @@ backtestRouter.get(
             ? req.query.offset
             : (typeof req.query.offset === 'string' ? parseInt(req.query.offset, 10) : 0)
 
-        const records = await backtestStorage.listRecords({ portfolioId: req.params.id, limit, offset })
+        const records = await backtestStorage.listRecords({ portfolioId: routeParam(req, 'id'), limit, offset })
         return ok(res, { records, count: records.length, limit, offset })
     }
 )

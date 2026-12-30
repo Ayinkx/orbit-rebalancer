@@ -1,99 +1,110 @@
-import TelegramBotApi from 'node-telegram-bot-api'
+import { Bot } from 'node-telegram-bot-api'
 import { logger } from '../utils/logger.js'
 import { autoRebalancer } from '../services/runtimeServices.js'
 import { handleStatusCommand, LINK_INSTRUCTIONS } from './telegramCommands.js'
 import { linkChat, unlinkChat } from './telegramLink.js'
 
-const authorizedChatIds = new Set<string>()
+const WELCOME_TEXT = [
+  'Welcome to Orbit Rebalancer Bot',
+  '',
+  'Available commands:',
+  '/link <address> - Link this chat to your account',
+  '/status - Your portfolio status',
+  '/unlink - Unlink this chat',
+  '/pause - Pause rebalancing (operators)',
+  '/resume - Resume rebalancing (operators)',
+].join('\n')
 
-export function registerChat(chatId: string): void {
-  authorizedChatIds.add(chatId)
+/**
+ * Pausing and resuming affect every portfolio, so only the chats listed in
+ * `TELEGRAM_ADMIN_CHAT_IDS` (comma-separated) may do it.
+ */
+export function isOperatorChat(chatId: string): boolean {
+  return (process.env.TELEGRAM_ADMIN_CHAT_IDS ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .includes(chatId)
 }
 
-function isAuthorized(chatId: string): boolean {
-  return authorizedChatIds.has(chatId)
-}
-
-export function startBot(): void {
-  const token = process.env.TELEGRAM_BOT_TOKEN
-  if (!token) {
-    logger.warn('TELEGRAM_BOT_TOKEN not set, telegram bot not started')
-    return
-  }
-
-  const bot = new TelegramBotApi(token, { polling: true })
+/** Registers the commands. Separate from `startBot` so tests can feed it updates. */
+export function createBot(token: string, options?: ConstructorParameters<typeof Bot>[1]): Bot {
+  const bot = new Bot(token, options)
 
   // /status reports on the chat's *linked* user rather than the whole system.
   // An unlinked chat gets linking instructions instead of a bare error (#1396).
-  bot.onText(/\/status/, async (msg) => {
-    const chatId = String(msg.chat.id)
-    const reply = await handleStatusCommand(msg as never)
-    await bot.sendMessage(
-      chatId,
-      reply.text,
-      reply.parseMode ? { parse_mode: reply.parseMode } : undefined,
-    )
+  bot.command('status', async (ctx) => {
+    if (!ctx.chat) return
+    const reply = await handleStatusCommand({ chat: { id: ctx.chat.id } })
+    await ctx.reply(reply.text, reply.parseMode ? { parse_mode: reply.parseMode } : undefined)
   })
 
-  bot.onText(/\/link (.+)/, async (msg, match) => {
-    const chatId = String(msg.chat.id)
-    const address = match?.[1]?.trim()
+  bot.command('link', async (ctx) => {
+    if (!ctx.chat) return
+    const address = typeof ctx.match === 'string' ? ctx.match.trim() : ''
     if (!address) {
-      await bot.sendMessage(chatId, LINK_INSTRUCTIONS, { parse_mode: 'Markdown' })
+      await ctx.reply(LINK_INSTRUCTIONS, { parse_mode: 'Markdown' })
       return
     }
-    linkChat(chatId, address)
-    registerChat(chatId)
-    await bot.sendMessage(
-      chatId,
-      `This chat is now linked to ${address}. Send /status to see your portfolios.`,
-    )
+    linkChat(String(ctx.chat.id), address)
+    await ctx.reply(`This chat is now linked to ${address}. Send /status to see your portfolios.`)
   })
 
-  bot.onText(/\/unlink/, async (msg) => {
-    const chatId = String(msg.chat.id)
-    const had = unlinkChat(chatId)
-    await bot.sendMessage(
-      chatId,
-      had ? 'This chat is no longer linked.' : 'This chat was not linked.',
-    )
+  bot.command('unlink', async (ctx) => {
+    if (!ctx.chat) return
+    const had = unlinkChat(String(ctx.chat.id))
+    await ctx.reply(had ? 'This chat is no longer linked.' : 'This chat was not linked.')
   })
 
-  bot.onText(/\/pause/, async (msg) => {
-    const chatId = String(msg.chat.id)
-    if (!isAuthorized(chatId)) {
-      await bot.sendMessage(chatId, 'Unauthorized')
+  bot.command('pause', async (ctx) => {
+    if (!ctx.chat || !isOperatorChat(String(ctx.chat.id))) {
+      await ctx.reply('Unauthorized')
       return
     }
+    autoRebalancer.stop()
+    await ctx.reply('Rebalancing paused')
+  })
+
+  bot.command('resume', async (ctx) => {
+    if (!ctx.chat || !isOperatorChat(String(ctx.chat.id))) {
+      await ctx.reply('Unauthorized')
+      return
+    }
+    await autoRebalancer.start()
+    await ctx.reply('Rebalancing resumed')
+  })
+
+  bot.command('start', async (ctx) => {
+    await ctx.reply(WELCOME_TEXT)
+  })
+
+  bot.catch(async (err, ctx) => {
+    logger.error('[TELEGRAM] Command failed', {
+      error: err instanceof Error ? err.message : String(err),
+    })
     try {
-      autoRebalancer.stop()
-      await bot.sendMessage(chatId, 'Rebalancing paused')
-    } catch (err) {
-      await bot.sendMessage(chatId, `Error: ${err instanceof Error ? err.message : String(err)}`)
+      await ctx.reply('Something went wrong. Please try again later.')
+    } catch {
+      // The reply itself failed; the error above is already logged.
     }
   })
 
-  bot.onText(/\/resume/, async (msg) => {
-    const chatId = String(msg.chat.id)
-    if (!isAuthorized(chatId)) {
-      await bot.sendMessage(chatId, 'Unauthorized')
-      return
-    }
-    try {
-      await autoRebalancer.start()
-      await bot.sendMessage(chatId, 'Rebalancing resumed')
-    } catch (err) {
-      await bot.sendMessage(chatId, `Error: ${err instanceof Error ? err.message : String(err)}`)
-    }
-  })
+  return bot
+}
 
-  bot.onText(/\/start/, async (msg) => {
-    const chatId = String(msg.chat.id)
-    await bot.sendMessage(
-      chatId,
-      'Welcome to Orbit Rebalancer Bot\n\nAvailable commands:\n/link <address> - Link this chat to your account\n/status - Your portfolio status\n/unlink - Unlink this chat\n/pause - Pause rebalancing\n/resume - Resume rebalancing',
-    )
-  })
+export function startBot(): Bot | null {
+  const token = process.env.TELEGRAM_BOT_TOKEN
+  if (!token) {
+    logger.warn('TELEGRAM_BOT_TOKEN not set, telegram bot not started')
+    return null
+  }
 
+  const bot = createBot(token)
+  void bot.startPolling().catch((err: unknown) => {
+    logger.error('[TELEGRAM] Polling stopped', {
+      error: err instanceof Error ? err.message : String(err),
+    })
+  })
   logger.info('Telegram bot started in polling mode')
+  return bot
 }

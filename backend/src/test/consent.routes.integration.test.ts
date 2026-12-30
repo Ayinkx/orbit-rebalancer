@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import type { Express } from 'express'
 import request from 'supertest'
@@ -56,8 +57,11 @@ beforeAll(async () => {
 
 afterAll(() => {
     process.env = { ...envBackup }
+    // Windows refuses to delete a database file that is still open.
+    databaseService.close()
     if (existsSync(testDbPath)) {
-        rmSync(testDbPath, { force: true })
+        // Windows may still hold the SQLite file open; the file is disposable.
+        try { rmSync(testDbPath, { force: true }) } catch { /* ignore */ }
     }
     vi.restoreAllMocks()
 })
@@ -97,7 +101,7 @@ describe('consent routes integration', () => {
         const userId = testUser('GRANTVER')
         const token = generateAccessToken(userId)
         const docText = 'Terms and Conditions v2.0 - Agree to Orbit Rebalancer'
-        const expectedHash = '66319e1f1025874cd1a7edb6b6f115a0637008723c02b28a428bbb6b05058e67' // sha256 hash of the docText
+        const expectedHash = createHash('sha256').update(docText).digest('hex')
 
         const grant = await request(app)
             .post('/api/v1/consent/grant')

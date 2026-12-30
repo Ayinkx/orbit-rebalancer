@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdirSync, rmSync, existsSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
@@ -42,7 +42,8 @@ describe('buildDependencyHealthSummary', () => {
 
     afterEach(async () => {
         global.fetch = origFetch
-        if (existsSync(dbPath)) rmSync(dbPath, { force: true, recursive: true })
+        // Windows may still hold the SQLite file open; the directory is disposable.
+        try { rmSync(dbPath, { force: true, recursive: true }) } catch { /* ignore */ }
         delete process.env.DB_PATH
     })
 

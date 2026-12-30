@@ -61,6 +61,11 @@ async function createApp(): Promise<Express> {
     return app
 }
 
+function authHeader(address: string): Record<string, string> {
+    const token = jwt.sign({ sub: address, type: 'access' }, JWT_SECRET, { expiresIn: '15m' })
+    return { Authorization: `Bearer ${token}` }
+}
+
 function makeAdminHeaders(kp: Keypair) {
     const msg = Date.now().toString()
     const sig = kp.sign(Buffer.from(msg, 'utf8')).toString('base64')
@@ -190,12 +195,20 @@ describe('Rebalancing API Integration Tests', () => {
 
             const res = await request(app)
                 .post('/api/rebalance/history')
+                .set(authHeader('GUSER123'))
                 .send(eventData)
                 .expect(200)
 
             expect(res.body.success).toBe(true)
             expect(res.body.data.event).toBeDefined()
             expect(res.body.data.event.portfolioId).toBe('test-portfolio-001')
+        })
+
+        it('accepts events only from the owner of the portfolio', async () => {
+            const event = { portfolioId: 'test-portfolio-001', trigger: 'manual', trades: 1, gasUsed: '0.01 XLM', status: 'completed' }
+
+            await request(app).post('/api/rebalance/history').send(event).expect(401)
+            await request(app).post('/api/rebalance/history').set(authHeader('GOTHER456')).send(event).expect(403)
         })
     })
 

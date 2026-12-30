@@ -19,7 +19,7 @@ type ReadinessState = "ready" | "not_ready" | "disabled";
 
 // ── Readiness cache ─────────────────────────────────────────────────────────
 interface CacheEntry {
-  report: object
+  report: ReadinessReport
   expiresAt: number
 }
 
@@ -41,6 +41,15 @@ interface ReadinessCheck {
   required: boolean;
   message: string;
   details?: Record<string, unknown>;
+}
+
+export interface ReadinessReport {
+  status: "ready" | "not_ready";
+  checks: Record<
+    "database" | "queue" | "queueBacklog" | "workers" | "contractEventIndexer" | "autoRebalancer",
+    ReadinessCheck
+  >;
+  [key: string]: unknown;
 }
 
 function buildCheck(
@@ -153,7 +162,7 @@ async function checkQueueBacklogDepth(
   }
 }
 
-export async function buildReadinessReport() {
+export async function buildReadinessReport(): Promise<ReadinessReport> {
   const now = Date.now()
   if (cache && cache.expiresAt > now) {
     return cache.report
@@ -423,7 +432,7 @@ export async function buildReadinessReport() {
     secretConfigured: Boolean(process.env.HEALTH_PROBE_SECRET),
   };
 
-  const report = {
+  const report: ReadinessReport = {
     status: ready ? "ready" : "not_ready",
     timestamp: new Date().toISOString(),
     uptimeSeconds: Math.round(process.uptime()),

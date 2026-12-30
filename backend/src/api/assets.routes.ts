@@ -22,6 +22,7 @@ import { logger, logAudit } from '../utils/logger.js'
 import { getErrorObject, getErrorMessage } from '../utils/helpers.js'
 import { ok, fail } from '../utils/apiResponse.js'
 import { schedulePriceHistoryBackfill } from '../queue/workers/priceHistoryWorker.js'
+import { routeParam } from '../utils/routeParams.js'
 
 export const assetsRouter = Router()
 
@@ -62,7 +63,7 @@ assetsRouter.get('/assets', (req: Request, res: Response) => {
 /** Public: get asset by symbol */
 assetsRouter.get('/assets/:id', (req: Request, res: Response) => {
     try {
-        const id = req.params.id?.trim()
+        const id = routeParam(req, 'id').trim()
         if (!id) return fail(res, 400, 'VALIDATION_ERROR', 'Asset id is required')
 
         const asset = assetRegistryService.getBySymbol(id)
@@ -137,8 +138,8 @@ assetsRouter.post(
             const reviewer = req.adminPublicKey ?? 'unknown'
 
             const asset = decision === 'approve'
-                ? assetRegistryService.approveVerification(req.params.symbol, reviewer, notes)
-                : assetRegistryService.rejectVerification(req.params.symbol, reviewer, notes)
+                ? assetRegistryService.approveVerification(routeParam(req, 'symbol'), reviewer, notes)
+                : assetRegistryService.rejectVerification(routeParam(req, 'symbol'), reviewer, notes)
 
             logAudit(`asset_verification_${decision}d`, {
                 symbol: asset.symbol,
@@ -286,7 +287,7 @@ assetsRouter.post('/admin/assets', requireAdmin, idempotencyMiddleware, validate
 /** Admin: remove asset */
 assetsRouter.delete('/admin/assets/:symbol', requireAdmin, async (req: Request, res: Response) => {
     try {
-        const symbol = req.params.symbol
+        const symbol = routeParam(req, 'symbol')
         if (!symbol) return fail(res, 400, 'VALIDATION_ERROR', 'symbol is required')
         const prior = assetRegistryService.getBySymbol(symbol)
         const removed = assetRegistryService.remove(symbol)
@@ -314,7 +315,7 @@ assetsRouter.delete('/admin/assets/:symbol', requireAdmin, async (req: Request, 
 /** Admin: patch asset attributes */
 assetsRouter.patch('/admin/assets/:symbol', requireAdmin, adminRateLimiter, validateRequest(adminPatchAssetSchema), async (req: Request, res: Response) => {
     try {
-        const symbol = req.params.symbol
+        const symbol = routeParam(req, 'symbol')
         const { enabled, quarantined } = req.body
         const prior = assetRegistryService.getBySymbol(symbol)
         if (!prior) return fail(res, 404, 'NOT_FOUND', 'Asset not found')
@@ -354,7 +355,7 @@ assetsRouter.patch('/admin/assets/:symbol', requireAdmin, adminRateLimiter, vali
 /** Admin: refresh specific asset source */
 assetsRouter.post('/admin/assets/:symbol/refresh', requireAdmin, adminRateLimiter, async (req: Request, res: Response) => {
     try {
-        const symbol = req.params.symbol
+        const symbol = routeParam(req, 'symbol')
         const prior = assetRegistryService.getBySymbol(symbol)
         if (!prior) return fail(res, 404, 'NOT_FOUND', 'Asset not found')
 

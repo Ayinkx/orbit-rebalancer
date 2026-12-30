@@ -14,7 +14,7 @@ import {
 } from '../db/rebalanceHistoryDb.js'
 import type { RebalanceCostSummary, RebalanceHistoryQueryOptions } from '../db/rebalanceHistoryDb.js'
 import { getFeatureFlags } from '../config/featureFlags.js'
-import type { PricesMap } from '../types/index.js'
+import type { PricesMap, RebalanceReasonCode } from '../types/index.js'
 import { logger } from '../utils/logger.js'
 import {
     bucketPortfolioId,
@@ -37,6 +37,7 @@ export interface RebalanceEvent {
     portfolioId: string
     timestamp: string
     trigger: string
+    reasonCode?: RebalanceReasonCode
     trades: number
     gasUsed: string
     feePaid?: number
@@ -135,6 +136,11 @@ export class RebalanceHistoryService {
             source: PortfolioPersistenceSource
             retryAvailable?: boolean
             stateTransition?: PortfolioPersistenceTransition
+            executionStatus?: 'completed' | 'partial' | 'failed'
+            postTradeBalances?: Record<string, number>
+            postTradeWeights?: Record<string, number>
+            residualWork?: unknown
+            executionDecision?: unknown
         }
     }): Promise<RebalanceEvent> {
         const featureFlags = getFeatureFlags()

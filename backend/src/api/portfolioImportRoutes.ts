@@ -5,6 +5,7 @@ import { StellarService } from '../services/stellar.js'
 import { portfolioStorage } from '../services/portfolioStorage.js'
 import { logger } from '../utils/logger.js'
 import { ok, fail } from '../utils/apiResponse.js'
+import { requireSelf } from '../middleware/requireOwner.js'
 import { buildAllocationsFromAnyPayload } from '../services/portfolioImportService.js'
 
 import { failValidation } from './bulkImportValidation.js'
@@ -22,7 +23,7 @@ export const portfolioImportRouter = Router()
 //
 // CSV examples (headers required):
 //   asset,allocation_pct\nUSDC,50\nXLM,50
-portfolioImportRouter.post('/', async (req: Request, res: Response) => {
+portfolioImportRouter.post('/', requireSelf((req) => req.body?.userAddress, 'You can only import portfolios for your own address'), async (req: Request, res: Response) => {
   try {
     // Determine content-type + body type.
     const contentType = (req.headers['content-type'] ?? '').toString()
@@ -45,8 +46,8 @@ portfolioImportRouter.post('/', async (req: Request, res: Response) => {
     // Create new portfolio.
     // Task spec: endpoint creates a new portfolio from imported allocations.
     // For threshold/slippage/strategy, reuse existing createPortfolio defaults.
-    // If auth is enabled, require req.user.
-    const userAddress = (req.user as any)?.address ?? (req.body?.userAddress as string | undefined)
+    // With auth enabled the portfolio always belongs to the signed-in address.
+    const userAddress = req.user?.address ?? (req.body?.userAddress as string | undefined)
     if (!userAddress || typeof userAddress !== 'string' || userAddress.trim().length === 0) {
       return fail(res, 400, 'VALIDATION_ERROR', 'userAddress is required')
     }

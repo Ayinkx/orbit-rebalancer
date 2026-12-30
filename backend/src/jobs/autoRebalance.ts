@@ -533,6 +533,7 @@ export async function processAutoRebalanceJob(
         }
 
         try {
+          if (!rebalanceQueue) throw new Error("Rebalance queue is unavailable");
           await rebalanceQueue.add(
             `rebalance-${portfolio.id}`,
             {
@@ -600,7 +601,9 @@ export function startAutoRebalanceWorker(): Worker | null {
 
   try {
     markWorkerStarting(runtimeStatus);
-    worker = new Worker("auto-rebalance-check", processAutoRebalanceJob, {
+    // BullMQ passes its lock token as the second argument, so the processor is
+    // wrapped to keep that token out of `backoffConfig`.
+    worker = new Worker("auto-rebalance-check", (job) => processAutoRebalanceJob(job), {
       connection: getConnectionOptions(),
       concurrency: 1,
     });

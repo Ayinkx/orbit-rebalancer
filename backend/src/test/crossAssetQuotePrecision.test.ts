@@ -64,8 +64,13 @@ describe('Cross-asset quote precision boundary (SPR-2026-111)', () => {
             // i128 overflow boundary: max + 1 must throw RangeError.
             expect(() => normalizeScaledQuote('170141183460469231731687303715884105728', 0))
                 .toThrow(RangeError)
-            expect(normalizeScaledQuote('170141183460469231731687303715884105727', 0).units)
-                .toBe('170141183460469231731687303715884105727')
+            // The largest i128 value fits the range but cannot be held exactly in a
+            // number, so it is refused instead of being rounded silently.
+            expect(() => normalizeScaledQuote('170141183460469231731687303715884105727', 0))
+                .toThrow(RangeError)
+            // A value of the same length that a number holds exactly is accepted.
+            const exact = '1' + '0'.repeat(38)
+            expect(normalizeScaledQuote(exact, 0)).toMatchObject({ units: exact, price: 1e38 })
         })
     })
 

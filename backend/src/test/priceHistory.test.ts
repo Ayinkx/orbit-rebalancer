@@ -26,14 +26,17 @@ vi.mock('../services/reflector.js', () => ({
 import { snapshotPrices, pruneStaleSnapshots } from '../services/priceHistory.js'
 import { insertPriceSnapshot, pruneOldPriceSnapshots } from '../db/priceHistoryDb.js'
 
+/** Same shape as the entries ReflectorService returns. */
+const quote = (price: number) => ({ price, change: 0, timestamp: 1_700_000_000 })
+
 describe('priceHistory service (#885)', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         mockGetCurrentPrices.mockResolvedValue({
-            XLM: 0.12,
-            BTC: 65000,
-            ETH: 3200,
-            USDC: 1.0,
+            XLM: quote(0.12),
+            BTC: quote(65000),
+            ETH: quote(3200),
+            USDC: quote(1.0),
         })
     })
 
@@ -48,7 +51,7 @@ describe('priceHistory service (#885)', () => {
     })
 
     it('snapshotPrices skips assets with missing prices', async () => {
-        mockGetCurrentPrices.mockResolvedValueOnce({ XLM: 0.12 }) // only XLM
+        mockGetCurrentPrices.mockResolvedValueOnce({ XLM: quote(0.12) }) // only XLM
 
         await snapshotPrices()
 

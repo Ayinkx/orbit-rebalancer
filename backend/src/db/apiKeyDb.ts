@@ -6,11 +6,11 @@
  * The raw key is NEVER persisted; only a secure hash + display prefix are stored.
  */
 
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { randomBytes, scrypt, timingSafeEqual, type BinaryLike, type ScryptOptions } from 'node:crypto'
 import { promisify } from 'node:util'
 import { getPool, isDbConfigured } from './client.js'
 
-const scryptAsync = promisify(scrypt)
+const scryptAsync = promisify<BinaryLike, BinaryLike, number, ScryptOptions, Buffer>(scrypt)
 
 // ── constants ──────────────────────────────────────────────────────────────────
 const SCRYPT_N = 16384   // CPU/memory cost factor
@@ -47,7 +47,7 @@ const inMemoryStore = new Map<string, ApiKeyRow>()
  */
 export async function hashApiKey(rawKey: string): Promise<string> {
     const salt = randomBytes(SALT_LEN)
-    const hash = await scryptAsync(rawKey, salt, KEY_LEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P }) as Buffer
+    const hash = await scryptAsync(rawKey, salt, KEY_LEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P })
     return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`
 }
 
@@ -60,7 +60,7 @@ export async function verifyApiKey(rawKey: string, storedHash: string): Promise<
         if (parts.length !== 3 || parts[0] !== 'scrypt') return false
         const salt   = Buffer.from(parts[1], 'hex')
         const stored = Buffer.from(parts[2], 'hex')
-        const derived = await scryptAsync(rawKey, salt, KEY_LEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P }) as Buffer
+        const derived = await scryptAsync(rawKey, salt, KEY_LEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P })
         // Pad if lengths differ to avoid timingSafeEqual throw (lengths must match)
         if (derived.length !== stored.length) return false
         return timingSafeEqual(derived, stored)

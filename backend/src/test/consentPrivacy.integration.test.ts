@@ -191,6 +191,7 @@ describe('consent and privacy API', () => {
 
         const createRes = await request(app)
             .post('/api/portfolio')
+            .set('Authorization', `Bearer ${generateAccessToken(userId)}`)
             .send({
                 userAddress: userId,
                 allocations: { XLM: 60, USDC: 40 },
@@ -241,6 +242,7 @@ describe('consent and privacy API', () => {
 
         const createRes = await request(app)
             .post('/api/portfolio')
+            .set('Authorization', `Bearer ${generateAccessToken(userId)}`)
             .send({
                 userAddress: userId,
                 allocations: { XLM: 60, USDC: 40 },
@@ -266,6 +268,7 @@ describe('consent and privacy API', () => {
 
         const createRes = await request(app)
             .post('/api/portfolio')
+            .set('Authorization', `Bearer ${generateAccessToken(owner)}`)
             .send({
                 userAddress: owner,
                 allocations: { XLM: 60, USDC: 40 },
@@ -302,6 +305,7 @@ describe('consent and privacy API', () => {
 
         const createRes = await request(app)
             .post('/api/portfolio')
+            .set('Authorization', `Bearer ${generateAccessToken(owner)}`)
             .send({
                 userAddress: owner,
                 allocations: { XLM: 55, USDC: 45 },

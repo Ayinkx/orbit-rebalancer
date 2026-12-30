@@ -5,9 +5,9 @@ import { logger } from '../utils/logger.js'
 export async function sendTelegramNotification(
   eventType: 'rebalance' | 'circuit_breaker' | 'price_spike',
   data: Record<string, unknown>,
-  preferences: NotificationPreferences,
+  preferences: NotificationPreferences & { telegramChatId?: string },
 ): Promise<void> {
-  const chatId = (preferences as Record<string, unknown>).telegramChatId as string | undefined
+  const chatId = preferences.telegramChatId
   if (!chatId) return
 
   try {

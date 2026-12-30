@@ -29,6 +29,7 @@
  * description of the same flow.
  */
 
+import type { ConnectionOptions } from 'bullmq'
 import type { RedisOptions } from 'ioredis'
 
 /** How long to wait for a TCP connect to the replication group endpoint. */
@@ -216,7 +217,7 @@ export function getRedisProbeOptions(overrides: RedisClientOptionsOverrides = {}
 }
 
 /** Options for BullMQ Queues and Workers. */
-export function getBullMqConnectionOptions(overrides: RedisClientOptionsOverrides = {}): RedisOptions {
+export function getBullMqConnectionOptions(overrides: RedisClientOptionsOverrides = {}): ConnectionOptions {
     return getRedisClientOptions({
         // BullMQ requires `null`: it manages its own retry/blocking semantics
         // and a finite value breaks blocking commands.
@@ -230,7 +231,7 @@ export function getBullMqConnectionOptions(overrides: RedisClientOptionsOverride
         enableReadyCheck: false,
         lazyConnect: false,
         ...overrides,
-    })
+    }) as ConnectionOptions
 }
 
 export interface RedisTargetInput {

@@ -15,6 +15,8 @@ function parseBoolean(value: string | undefined, fallback = false): boolean {
 const OTLP_ENDPOINT = process.env.OTEL_EXPORTER_OTLP_ENDPOINT || "http://localhost:4318/v1/traces";
 const OTEL_ENABLED = parseBoolean(process.env.OTEL_ENABLED, false);
 
+const UNTRACED_PATHS = new Set(["/health", "/ready", "/readiness", "/metrics"]);
+
 let sdk: NodeSDK | null = null;
 
 export function initTracing(): void {
@@ -33,7 +35,8 @@ export function initTracing(): void {
     traceExporter: exporter,
     instrumentations: [
       new HttpInstrumentation({
-        ignoreIncomingPaths: ["/health", "/ready", "/readiness", "/metrics"],
+        ignoreIncomingRequestHook: (request) =>
+          UNTRACED_PATHS.has((request.url ?? "").split("?")[0]),
       }),
       new ExpressInstrumentation(),
     ],

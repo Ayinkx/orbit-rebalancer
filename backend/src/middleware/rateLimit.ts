@@ -1,7 +1,6 @@
-import { rateLimit } from "express-rate-limit";
-import { RedisStore } from "rate-limit-redis";
-import ioredisMod from "ioredis";
-const IORedis = (ioredisMod as any).default || ioredisMod;
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { RedisStore, type RedisReply } from "rate-limit-redis";
+import { Redis } from "ioredis";
 import type { Request, Response, NextFunction } from "express";
 import { fail } from "../utils/apiResponse.js";
 import { logger } from "../utils/logger.js";
@@ -36,7 +35,7 @@ const BURST_WINDOW_MS = parseInt(process.env.RATE_LIMIT_BURST_WINDOW_MS || "", 1
 const BURST_MAX = parseInt(process.env.RATE_LIMIT_BURST_MAX || "", 10) || (isTestEnv ? 1000 : 5);
 const WRITE_BURST_MAX = parseInt(process.env.RATE_LIMIT_WRITE_BURST_MAX || "", 10) || (isTestEnv ? 1000 : 3);
 
-let redisClient: IORedis | undefined;
+let redisClient: Redis | undefined;
 
 // express-rate-limit requires a *separate* RedisStore instance per limiter.
 // We share one ioredis client but wrap it in a fresh RedisStore with a unique
@@ -45,8 +44,8 @@ function makeStore(prefix: string): RedisStore | undefined {
   if (!redisClient) return undefined;
   return new RedisStore({
     prefix: `rl:${prefix}:`,
-    sendCommand: (...args: Parameters<IORedis["call"]>) =>
-      redisClient!.call(...args) as Promise<any>,
+    sendCommand: (command: string, ...args: string[]) =>
+      redisClient!.call(command, ...args) as Promise<RedisReply>,
   });
 }
 
@@ -68,7 +67,7 @@ function initRedisClient() {
     // in-memory store instead of hanging requests, but inherit the shared
     // retryStrategy/reconnectOnError so the client reconnects by itself once
     // ElastiCache has promoted a new primary.
-    redisClient = new IORedis(url, getRedisClientOptions({
+    redisClient = new Redis(url, getRedisClientOptions({
       lazyConnect: true,
       connectTimeout: 3000,
       maxRetriesPerRequest: 0,
@@ -153,7 +152,9 @@ function createHandler(windowMs: number, limitType: string) {
 // Key generator that combines IP and wallet address for authenticated requests
 function createKeyGenerator(prefix: string) {
   return (req: import("express").Request): string => {
-    const ip = req.ip || "unknown";
+    // ipKeyGenerator groups IPv6 clients by subnet, so one client cannot get a
+    // fresh allowance by moving to another address in its own range.
+    const ip = req.ip ? ipKeyGenerator(req.ip) : "unknown";
     const userAddress = req.user?.address;
 
     // For authenticated requests, use both IP and wallet address

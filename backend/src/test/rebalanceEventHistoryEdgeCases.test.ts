@@ -24,7 +24,7 @@ const chainEvent = (pagingToken: string, txHash: string) => ({
     ledger: LEDGER,
     ledgerClosedAt: LEDGER_CLOSED_AT,
     txHash,
-    pagingToken,
+    id: pagingToken,
 })
 
 // The suite owns these variables while it runs; other suites in the same

@@ -723,7 +723,7 @@ describe('Partial Trade Handling Service Boundary', () => {
             expect(decision.failedTradesCount).toBe(1)
             expect(decision.residualWork.hasResidualWork).toBe(true)
             expect(decision.postTradeBalances).toEqual({ XLM: 1500, USDC: 100, BTC: 0.0025, ETH: 0 })
-            expect(decision.postTradeWeights).toEqual({ XLM: 50, USDC: 33.33, BTC: 16.67, ETH: 0 })
+            expect(decision.postTradeWeights).toEqual({ XLM: 50, USDC: 33.33333333, BTC: 16.66666667, ETH: 0 })
             expect(decision.residualWork.remainingTrades).toEqual([
                 expect.objectContaining({ tradeId: 'leg-3', remainingAmount: 500 })
             ])

@@ -61,7 +61,7 @@ function parseArgs(argv) {
 function buildAdminHeaders(secretKey) {
     const keypair = Keypair.fromSecret(secretKey)
     const message = Date.now().toString()
-    const signature = keypair.sign(Buffer.from(message, 'utf8')).toString('base64')
+    const signature = Buffer.from(keypair.sign(Buffer.from(message, 'utf8'))).toString('base64')
 
     return {
         'x-public-key': keypair.publicKey(),

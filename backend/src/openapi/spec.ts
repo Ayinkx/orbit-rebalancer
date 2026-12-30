@@ -188,7 +188,10 @@ const spec: Record<string, any> = {
                         },
                     },
                 },
+                security: [{ bearerAuth: [] }],
                 responses: {
+                    '401': { description: 'Not signed in', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
+                    '403': { description: 'Signed in as someone other than the owner', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
                     '200': { description: 'Event recorded', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiEnvelope' } } } },
                     '400': { description: 'Validation error', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' }, examples: { ValidationError: { $ref: '#/components/examples/ValidationError' } } } } },
                     '500': { description: 'Internal error', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
@@ -336,7 +339,10 @@ const spec: Record<string, any> = {
                         },
                     },
                 },
+                security: [{ bearerAuth: [] }],
                 responses: {
+                    '401': { description: 'Not signed in', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
+                    '403': { description: 'Signed in as someone other than the owner', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
                     '201': {
                         description: 'Portfolio created',
                         content: {
@@ -420,7 +426,10 @@ const spec: Record<string, any> = {
                         },
                     },
                 },
+                security: [{ bearerAuth: [] }],
                 responses: {
+                    '401': { description: 'Not signed in', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
+                    '403': { description: 'Signed in as someone other than the owner', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
                     '200': {
                         description: 'Portfolio updated successfully',
                         content: {
@@ -469,7 +478,10 @@ const spec: Record<string, any> = {
                         },
                     },
                 },
+                security: [{ bearerAuth: [] }],
                 responses: {
+                    '401': { description: 'Not signed in', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
+                    '403': { description: 'Signed in as someone other than the owner', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
                     '200': {
                         description: 'Allocations updated successfully',
                         content: {
@@ -517,7 +529,10 @@ const spec: Record<string, any> = {
                         },
                     },
                 },
+                security: [{ bearerAuth: [] }],
                 responses: {
+                    '401': { description: 'Not signed in', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
+                    '403': { description: 'Signed in as someone other than the owner', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
                     '200': { description: 'Allocations updated successfully' },
                     '400': { description: 'Validation error' },
                     '404': { description: 'Portfolio not found' },
@@ -594,7 +609,10 @@ const spec: Record<string, any> = {
                         },
                     },
                 },
+                security: [{ bearerAuth: [] }],
                 responses: {
+                    '401': { description: 'Not signed in', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
+                    '403': { description: 'Signed in as someone other than the owner', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
                     '201': {
                         description: 'Portfolio cloned',
                         content: {
@@ -800,7 +818,10 @@ const spec: Record<string, any> = {
                 summary: 'Dry-run rebalance',
                 description: 'Return the full rebalance plan without executing trades. This dry-run performs no database writes and makes no contract call; use POST /api/portfolio/{id}/rebalance for live execution.',
                 parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+                security: [{ bearerAuth: [] }],
                 responses: {
+                    '401': { description: 'Not signed in', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
+                    '403': { description: 'Signed in as someone other than the owner', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
                     '200': {
                         description: 'Dry-run plan data. The response data schema is identical to GET /api/portfolio/{id}/rebalance-plan.',
                         content: {
@@ -890,20 +911,6 @@ const spec: Record<string, any> = {
                 },
             },
         },
-        '/api/portfolio/{id}/rebalance/dry-run': {
-            post: {
-                tags: ['Portfolio'],
-                summary: 'Dry-run rebalance',
-                description: 'Preview likely rebalance outcome (estimated trades, skipped assets, guardrails) without executing trades or writing rebalance history.',
-                parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-                responses: {
-                    '200': { description: 'Dry-run preview', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiEnvelope' } } } },
-                    '400': { description: 'Validation error', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
-                    '404': { description: 'Portfolio not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
-                    '500': { description: 'Internal error', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
-                },
-            },
-        },
         '/api/portfolio/{id}/rebalance': {
             post: {
                 tags: ['Portfolio'],
@@ -929,7 +936,10 @@ const spec: Record<string, any> = {
                         },
                     },
                 },
+                security: [{ bearerAuth: [] }],
                 responses: {
+                    '401': { description: 'Not signed in', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
+                    '403': { description: 'Signed in as someone other than the owner', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
                     '200': {
                         description: 'Rebalance result',
                         content: {
@@ -1798,6 +1808,12 @@ const spec: Record<string, any> = {
                 in: 'header',
                 name: 'Authorization',
                 description: 'Admin API key or bearer token',
+            },
+            bearerAuth: {
+                type: 'http',
+                scheme: 'bearer',
+                bearerFormat: 'JWT',
+                description: 'Access token from /api/auth/login. Only checked when the server has a JWT_SECRET.',
             },
         },
         examples: {

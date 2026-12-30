@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { trace } from '@opentelemetry/api'
-import { Horizon, SorobanRpc } from '@stellar/stellar-sdk'
+import { Horizon, rpc } from '@stellar/stellar-sdk'
 
 function getTracer() {
   return trace.getTracer('stellar-service', '1.0.0')
@@ -38,7 +38,7 @@ export interface SorobanRpcPoolOptions {
   /** Cooldown (ms) after a failure before an endpoint is probed again. */
   cooldownMs?: number
   /** Optional factory so tests can inject mocked RPC servers. */
-  serverFactory?: (url: string) => SorobanRpc.Server
+  serverFactory?: (url: string) => rpc.Server
 }
 
 const RPC_TIMEOUT_MS_DEFAULT = 10_000
@@ -92,8 +92,8 @@ export interface SorobanRpcPoolStatus {
  */
 export class SorobanRpcEndpointPool {
   private readonly endpoints: SorobanRpcEndpointHealth[]
-  private readonly servers: Map<string, SorobanRpc.Server>
-  private readonly serverFactory: (url: string) => SorobanRpc.Server
+  private readonly servers: Map<string, rpc.Server>
+  private readonly serverFactory: (url: string) => rpc.Server
   private readonly timeoutMs: number
   private readonly cooldownMs: number
 
@@ -101,7 +101,7 @@ export class SorobanRpcEndpointPool {
     this.timeoutMs = options.timeoutMs ?? sorobanRpcTimeoutMs()
     this.cooldownMs = options.cooldownMs ?? RPC_COOLDOWN_MS_DEFAULT
     this.serverFactory = options.serverFactory ?? ((url: string) =>
-      new SorobanRpc.Server(url, { allowHttp: url.startsWith('http://') }))
+      new rpc.Server(url, { allowHttp: url.startsWith('http://') }))
     this.servers = new Map()
     this.endpoints = [...new Set(endpoints)].map((url) => ({
       url,
@@ -128,15 +128,15 @@ export class SorobanRpcEndpointPool {
 
   /**
    * The single most responsive (healthy) endpoint, for callers that hold a
-   * `SorobanRpc.Server` rather than going through `call()`.
+   * `rpc.Server` rather than going through `call()`.
    */
-  getServer(): SorobanRpc.Server {
+  getServer(): rpc.Server {
     const preferred = this.candidateOrder()[0]
     const url = preferred?.url ?? this.endpoints[0]?.url ?? ''
     return this.getServerForUrl(url)
   }
 
-  private getServerForUrl(url: string): SorobanRpc.Server {
+  private getServerForUrl(url: string): rpc.Server {
     let server = this.servers.get(url)
     if (!server) {
       server = this.serverFactory(url)
@@ -150,7 +150,7 @@ export class SorobanRpcEndpointPool {
    * first; on connection failure or timeout the next endpoint is attempted
    * until one succeeds. Throws the last error when every endpoint fails.
    */
-  async call<T>(fn: (server: SorobanRpc.Server) => Promise<T>): Promise<T> {
+  async call<T>(fn: (server: rpc.Server) => Promise<T>): Promise<T> {
     let lastError: Error | undefined
     for (const endpoint of this.candidateOrder()) {
       const server = this.getServerForUrl(endpoint.url)
@@ -416,7 +416,7 @@ export class StellarService {
             for (const balance of account.balances) {
                 if (balance.asset_type === 'native') {
                     balances['XLM'] = balance.balance
-                } else {
+                } else if (balance.asset_type !== 'liquidity_pool_shares') {
                     const assetCode = balance.asset_code
                     const assetIssuer = balance.asset_issuer
                     const key = `${assetCode}:${assetIssuer}`

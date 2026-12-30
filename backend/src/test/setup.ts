@@ -1,5 +1,5 @@
 import { beforeAll, afterAll, vi } from 'vitest'
-import { mkdirSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Keypair } from '@stellar/stellar-sdk'
@@ -13,14 +13,13 @@ Keypair.prototype.sign = function(data: any) {
     return Buffer.from(res.buffer, res.byteOffset, res.byteLength) as any
 }
 
+// Each test file gets its own database. This has to happen here and not in a hook:
+// services open the database while the test file is being imported, and would
+// otherwise read and write the developer's own ./data/portfolio.db.
+const testDir = mkdtempSync(join(tmpdir(), 'orbit-tests-'))
+process.env.DB_PATH = join(testDir, 'test.db')
+
 beforeAll(() => {
-    const testDir = join(tmpdir(), 'stellar-tests')
-    mkdirSync(testDir, { recursive: true })
-    
-    if (!process.env.DB_PATH) {
-        process.env.DB_PATH = join(testDir, `test-${Date.now()}.db`)
-    }
-    
     if (process.env.DEBUG !== 'true') {
         vi.spyOn(console, 'log').mockImplementation(() => {})
         vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -30,4 +29,6 @@ beforeAll(() => {
 
 afterAll(() => {
     vi.restoreAllMocks()
+    // Windows may still hold the SQLite file open; the directory is disposable.
+    try { rmSync(testDir, { recursive: true, force: true }) } catch { /* ignore */ }
 })

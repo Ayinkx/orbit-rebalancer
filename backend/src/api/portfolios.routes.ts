@@ -15,6 +15,7 @@ import { notificationService } from '../services/notificationService.js'
 
 import { idempotencyMiddleware } from '../middleware/idempotency.js'
 import { requireJwt, requireJwtWhenEnabled } from '../middleware/requireJwt.js'
+import { requireDraftOwner, requirePortfolioOwner, requireSelf } from '../middleware/requireOwner.js'
 import { protectedWriteLimiter } from '../middleware/rateLimit.js'
 import { validateRequest, validateQuery } from '../middleware/validate.js'
 import { clonePortfolioSchema } from './validation.js'
@@ -39,6 +40,7 @@ import type { ExecuteRebalanceOptions } from '../services/stellar.js'
 import { acquireWorkerLock, releaseWorkerLock } from '../queue/workers/workerRuntime.js'
 import { analyticsRouter } from './analytics.routes.js'
 import { dbGetPortfolioRebalanceHistory } from '../db/rebalanceHistoryDb.js'
+import { routeParam } from '../utils/routeParams.js'
 
 function mapRebalanceOptions(body: any): ExecuteRebalanceOptions {
     const options = body?.options
@@ -105,7 +107,7 @@ portfoliosRouter.get('/portfolios/summary', validateQuery(portfolioSummaryQueryS
     }
 })
 
-portfoliosRouter.post('/portfolio', validateRequest(createPortfolioSchema, 400), async (req: Request, res: Response) => {
+portfoliosRouter.post('/portfolio', validateRequest(createPortfolioSchema, 400), requireSelf((req) => req.body?.userAddress, 'You can only create portfolios for your own address'), async (req: Request, res: Response) => {
     try {
         const { userAddress, allocations, threshold, slippageTolerance, strategy, strategyConfig, name, description } = req.body
 
@@ -133,9 +135,9 @@ portfoliosRouter.post('/portfolio', validateRequest(createPortfolioSchema, 400),
 })
 
 // Update portfolio with optimistic concurrency control and boundary handling
-portfoliosRouter.put('/portfolio/:id', ...protectedWriteLimiter, idempotencyMiddleware, validateRequest(updatePortfolioSchema), async (req: Request, res: Response) => {
+portfoliosRouter.put('/portfolio/:id', ...protectedWriteLimiter, requirePortfolioOwner('You can only edit your own portfolio'), idempotencyMiddleware, validateRequest(updatePortfolioSchema), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id;
+        const portfolioId = routeParam(req, 'id');
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required');
         const { version, ...updates } = req.body;
         if (version === undefined) return fail(res, 400, 'VALIDATION_ERROR', 'Version is required for update');
@@ -225,9 +227,9 @@ portfoliosRouter.put('/portfolio/:id', ...protectedWriteLimiter, idempotencyMidd
 });
 
 // Update portfolio allocations at the service boundary with deterministic rebalance handling
-portfoliosRouter.put('/portfolio/:id/allocations', validateRequest(updateAllocationsSchema), async (req: Request, res: Response) => {
+portfoliosRouter.put('/portfolio/:id/allocations', requirePortfolioOwner('You can only edit your own portfolio'), validateRequest(updateAllocationsSchema), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id;
+        const portfolioId = routeParam(req, 'id');
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required');
         const { allocations, version } = req.body;
         const decision = await applyAllocationEdit({
@@ -277,9 +279,9 @@ portfoliosRouter.put('/portfolio/:id/allocations', validateRequest(updateAllocat
     }
 });
 
-portfoliosRouter.patch('/portfolio/:id/allocations', validateRequest(updateAllocationsSchema), async (req: Request, res: Response) => {
+portfoliosRouter.patch('/portfolio/:id/allocations', requirePortfolioOwner('You can only edit your own portfolio'), validateRequest(updateAllocationsSchema), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id;
+        const portfolioId = routeParam(req, 'id');
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required');
         const { allocations, version } = req.body;
         const decision = await applyAllocationEdit({
@@ -331,7 +333,7 @@ portfoliosRouter.patch('/portfolio/:id/allocations', validateRequest(updateAlloc
 
 portfoliosRouter.get('/portfolio/:id', async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
         
         let portfolio: any
@@ -390,7 +392,7 @@ portfoliosRouter.get('/portfolio/:id', async (req: Request, res: Response) => {
 
 portfoliosRouter.get('/portfolio/:id/cost-summary', async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
 
         const summary = await rebalanceHistoryService.getCostSummary(portfolioId)
@@ -405,18 +407,13 @@ portfoliosRouter.get('/portfolio/:id/cost-summary', async (req: Request, res: Re
 // PUBLIC SHARE ROUTES
 // ================================
 
-portfoliosRouter.post('/portfolio/:id/share', ...protectedWriteLimiter, idempotencyMiddleware, async (req: Request, res: Response) => {
+portfoliosRouter.post('/portfolio/:id/share', ...protectedWriteLimiter, requirePortfolioOwner('You can only share your own portfolio'), idempotencyMiddleware, async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
 
         const portfolio = await portfolioStorage.getPortfolio(portfolioId)
         if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
-
-        const authConfig = getAuthConfig()
-        if (authConfig.enabled && (!req.user || portfolio.userAddress !== req.user.address)) {
-            return fail(res, 403, 'FORBIDDEN', 'You can only share your own portfolio')
-        }
 
         const existing = databaseService.getPublicShareByPortfolioId(portfolioId)
         if (existing && existing.active) {
@@ -436,18 +433,13 @@ portfoliosRouter.post('/portfolio/:id/share', ...protectedWriteLimiter, idempote
     }
 })
 
-portfoliosRouter.delete('/portfolio/:id/share', ...protectedWriteLimiter, async (req: Request, res: Response) => {
+portfoliosRouter.delete('/portfolio/:id/share', ...protectedWriteLimiter, requirePortfolioOwner('You can only revoke sharing for your own portfolio'), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
 
         const portfolio = await portfolioStorage.getPortfolio(portfolioId)
         if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
-
-        const authConfig = getAuthConfig()
-        if (authConfig.enabled && (!req.user || portfolio.userAddress !== req.user.address)) {
-            return fail(res, 403, 'FORBIDDEN', 'You can only revoke sharing for your own portfolio')
-        }
 
         const revoked = databaseService.revokePublicShare(portfolioId)
         if (!revoked) return fail(res, 404, 'NOT_FOUND', 'No active share found for this portfolio')
@@ -461,7 +453,7 @@ portfoliosRouter.delete('/portfolio/:id/share', ...protectedWriteLimiter, async 
 
 portfoliosRouter.get('/portfolio/share/:hash', async (req: Request, res: Response) => {
     try {
-        const { hash } = req.params
+        const hash = routeParam(req, 'hash')
         if (typeof hash !== 'string' || hash.length === 0) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Share hash required')
         }
@@ -485,7 +477,7 @@ portfoliosRouter.get('/portfolio/share/:hash', async (req: Request, res: Respons
  */
 portfoliosRouter.get('/portfolio/share/:hash/og.png', async (req: Request, res: Response) => {
     try {
-        const { hash } = req.params
+        const hash = routeParam(req, 'hash')
         if (typeof hash !== 'string' || hash.length === 0) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Share hash required')
         }
@@ -514,18 +506,13 @@ portfoliosRouter.get('/portfolio/share/:hash/og.png', async (req: Request, res: 
     }
 })
 
-portfoliosRouter.get('/portfolio/:id/share', async (req: Request, res: Response) => {
+portfoliosRouter.get('/portfolio/:id/share', requirePortfolioOwner('You can only view sharing status for your own portfolio'), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
 
         const portfolio = await portfolioStorage.getPortfolio(portfolioId)
         if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
-
-        const authConfig = getAuthConfig()
-        if (authConfig.enabled && (!req.user || portfolio.userAddress !== req.user.address)) {
-            return fail(res, 403, 'FORBIDDEN', 'You can only view sharing status for your own portfolio')
-        }
 
         const share = databaseService.getPublicShareByPortfolioId(portfolioId)
         if (!share) return ok(res, { active: false })
@@ -541,24 +528,13 @@ portfoliosRouter.get('/portfolio/:id/share', async (req: Request, res: Response)
 // ARCHIVE / RESTORE ROUTES
 // ================================
 
-portfoliosRouter.delete('/portfolio/:id', ...protectedWriteLimiter, async (req: Request, res: Response) => {
+portfoliosRouter.delete('/portfolio/:id', ...protectedWriteLimiter, requirePortfolioOwner('You can only archive your own portfolio'), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
 
         const portfolio = await portfolioStorage.getPortfolio(portfolioId)
         if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
-
-        const authConfig = getAuthConfig()
-        if (authConfig.enabled && req.headers.authorization) {
-            let nextCalled = false
-            requireJwt(req, res, () => { nextCalled = true })
-            if (!nextCalled) return
-
-            if (req.user && portfolio.userAddress !== req.user.address) {
-                return fail(res, 403, 'FORBIDDEN', 'You can only archive your own portfolio')
-            }
-        }
 
         if (portfolio.archivedAt) {
             return fail(res, 400, 'ALREADY_ARCHIVED', 'Portfolio is already archived')
@@ -575,24 +551,13 @@ portfoliosRouter.delete('/portfolio/:id', ...protectedWriteLimiter, async (req: 
     }
 })
 
-portfoliosRouter.post('/portfolio/:id/restore', ...protectedWriteLimiter, async (req: Request, res: Response) => {
+portfoliosRouter.post('/portfolio/:id/restore', ...protectedWriteLimiter, requirePortfolioOwner('You can only restore your own portfolio'), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
 
         const portfolio = await portfolioStorage.getPortfolio(portfolioId)
         if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
-
-        const authConfig = getAuthConfig()
-        if (authConfig.enabled && req.headers.authorization) {
-            let nextCalled = false
-            requireJwt(req, res, () => { nextCalled = true })
-            if (!nextCalled) return
-
-            if (req.user && portfolio.userAddress !== req.user.address) {
-                return fail(res, 403, 'FORBIDDEN', 'You can only restore your own portfolio')
-            }
-        }
 
         if (!portfolio.archivedAt) {
             return fail(res, 400, 'NOT_ARCHIVED', 'Portfolio is not archived')
@@ -613,7 +578,7 @@ portfoliosRouter.post('/portfolio/:id/restore', ...protectedWriteLimiter, async 
 // DRAFT PORTFOLIO ROUTES
 // ================================
 
-portfoliosRouter.post('/portfolio/draft', ...protectedWriteLimiter, idempotencyMiddleware, async (req: Request, res: Response) => {
+portfoliosRouter.post('/portfolio/draft', ...protectedWriteLimiter, requireSelf((req) => req.body?.userAddress, 'You can only create drafts for your own address'), idempotencyMiddleware, async (req: Request, res: Response) => {
     try {
         const parsed = createDraftSchema.safeParse(req.body)
         if (!parsed.success) {
@@ -638,9 +603,9 @@ portfoliosRouter.post('/portfolio/draft', ...protectedWriteLimiter, idempotencyM
     }
 })
 
-portfoliosRouter.get('/portfolio/draft/:id', async (req: Request, res: Response) => {
+portfoliosRouter.get('/portfolio/draft/:id', requireDraftOwner('You can only view your own drafts'), async (req: Request, res: Response) => {
     try {
-        const draftId = req.params.id
+        const draftId = routeParam(req, 'id')
         if (!draftId) return fail(res, 400, 'VALIDATION_ERROR', 'Draft ID required')
         const draft = databaseService.getDraft(draftId)
         if (!draft) return fail(res, 404, 'NOT_FOUND', 'Draft not found')
@@ -651,9 +616,9 @@ portfoliosRouter.get('/portfolio/draft/:id', async (req: Request, res: Response)
     }
 })
 
-portfoliosRouter.patch('/portfolio/draft/:id', ...protectedWriteLimiter, idempotencyMiddleware, async (req: Request, res: Response) => {
+portfoliosRouter.patch('/portfolio/draft/:id', ...protectedWriteLimiter, requireDraftOwner('You can only edit your own drafts'), idempotencyMiddleware, async (req: Request, res: Response) => {
     try {
-        const draftId = req.params.id
+        const draftId = routeParam(req, 'id')
         if (!draftId) return fail(res, 400, 'VALIDATION_ERROR', 'Draft ID required')
         const parsed = updateDraftSchema.safeParse(req.body)
         if (!parsed.success) {
@@ -678,9 +643,9 @@ portfoliosRouter.patch('/portfolio/draft/:id', ...protectedWriteLimiter, idempot
     }
 })
 
-portfoliosRouter.post('/portfolio/draft/:id/publish', ...protectedWriteLimiter, idempotencyMiddleware, async (req: Request, res: Response) => {
+portfoliosRouter.post('/portfolio/draft/:id/publish', ...protectedWriteLimiter, requireDraftOwner('You can only publish your own drafts'), idempotencyMiddleware, async (req: Request, res: Response) => {
     try {
-        const draftId = req.params.id
+        const draftId = routeParam(req, 'id')
         if (!draftId) return fail(res, 400, 'VALIDATION_ERROR', 'Draft ID required')
         const portfolioId = databaseService.publishDraft(draftId)
         if (!portfolioId) return fail(res, 404, 'NOT_FOUND', 'Draft not found')
@@ -692,9 +657,9 @@ portfoliosRouter.post('/portfolio/draft/:id/publish', ...protectedWriteLimiter, 
     }
 })
 
-portfoliosRouter.delete('/portfolio/draft/:id', ...protectedWriteLimiter, async (req: Request, res: Response) => {
+portfoliosRouter.delete('/portfolio/draft/:id', ...protectedWriteLimiter, requireDraftOwner('You can only delete your own drafts'), async (req: Request, res: Response) => {
     try {
-        const draftId = req.params.id
+        const draftId = routeParam(req, 'id')
         if (!draftId) return fail(res, 400, 'VALIDATION_ERROR', 'Draft ID required')
         const deleted = databaseService.deleteDraft(draftId)
         if (!deleted) return fail(res, 404, 'NOT_FOUND', 'Draft not found')
@@ -706,9 +671,9 @@ portfoliosRouter.delete('/portfolio/draft/:id', ...protectedWriteLimiter, async 
     }
 })
 
-portfoliosRouter.get('/user/:address/drafts', async (req: Request, res: Response) => {
+portfoliosRouter.get('/user/:address/drafts', requireSelf((req) => routeParam(req, 'address'), 'You can only view your own drafts'), async (req: Request, res: Response) => {
     try {
-        const address = req.params.address
+        const address = routeParam(req, 'address')
         if (!address) return fail(res, 400, 'VALIDATION_ERROR', 'User address required')
         const drafts = databaseService.listDrafts(address)
         return ok(res, { drafts })
@@ -727,7 +692,7 @@ portfoliosRouter.put(
     validateRequest(exportScheduleSchema),
     async (req: Request, res: Response) => {
         try {
-            const portfolioId = req.params.id as string
+            const portfolioId = routeParam(req, 'id')
             const portfolio = await portfolioStorage.getPortfolio(portfolioId)
             if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
             if (portfolio.userAddress !== req.user!.address) {
@@ -758,7 +723,7 @@ portfoliosRouter.put(
 /** Read the current schedule for a portfolio. */
 portfoliosRouter.get('/portfolio/:id/export-schedule', requireJwt, async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string
+        const portfolioId = routeParam(req, 'id')
         const portfolio = await portfolioStorage.getPortfolio(portfolioId)
         if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
         if (portfolio.userAddress !== req.user!.address) {
@@ -778,7 +743,7 @@ portfoliosRouter.get('/portfolio/:id/export-schedule', requireJwt, async (req: R
 /** Cancel a recurring export. */
 portfoliosRouter.delete('/portfolio/:id/export-schedule', requireJwt, async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string
+        const portfolioId = routeParam(req, 'id')
         const portfolio = await portfolioStorage.getPortfolio(portfolioId)
         if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
         if (portfolio.userAddress !== req.user!.address) {
@@ -798,7 +763,7 @@ portfoliosRouter.delete('/portfolio/:id/export-schedule', requireJwt, async (req
 // Portfolio export (JSON, CSV, PDF) — GDPR data portability
 portfoliosRouter.get('/portfolio/:id/export', requireJwtWhenEnabled, validateQuery(portfolioExportQuerySchema), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string
+        const portfolioId = routeParam(req, 'id')
         const format = req.query.format as 'json' | 'csv' | 'pdf'
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
         const portfolio = await portfolioStorage.getPortfolio(portfolioId)
@@ -845,8 +810,8 @@ portfoliosRouter.get('/portfolio/:id/export', requireJwtWhenEnabled, validateQue
 
 portfoliosRouter.get('/portfolio/:id/export/status/:jobId', requireJwtWhenEnabled, async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string
-        const jobId = req.params.jobId as string
+        const portfolioId = routeParam(req, 'id')
+        const jobId = routeParam(req, 'jobId')
         
         const portfolio = await portfolioStorage.getPortfolio(portfolioId)
         if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
@@ -898,7 +863,7 @@ portfoliosRouter.get('/portfolio/:id/export/status/:jobId', requireJwtWhenEnable
 
 portfoliosRouter.get('/user/:address/portfolios', async (req: Request, res: Response) => {
     try {
-        const address = req.params.address as string
+        const address = routeParam(req, 'address')
         if (!address) return fail(res, 400, 'VALIDATION_ERROR', 'User address required')
         const authConfig = getAuthConfig()
         const allowPublicInDemo =
@@ -941,7 +906,22 @@ portfoliosRouter.get('/portfolios', async (req: Request, res: Response) => {
 
     try {
         const search = (req.query.search as string) || ''
-        const address = (req.query.userAddress || req.query.address) as string | undefined
+        let address = (req.query.userAddress || req.query.address) as string | undefined
+
+        // Same rule as GET /user/:address/portfolios: with auth on, callers only
+        // see their own portfolios unless the public demo listing is enabled.
+        const publicInDemo = featureFlags.demoMode && featureFlags.allowPublicUserPortfoliosInDemo
+        if (getAuthConfig().enabled && !publicInDemo) {
+            let nextCalled = false
+            requireJwt(req, res, () => { nextCalled = true })
+            if (!nextCalled) return
+
+            if (address && address !== req.user?.address) {
+                return fail(res, 403, 'FORBIDDEN', 'You can only view your own portfolios')
+            }
+            address = req.user?.address
+        }
+
         const includeArchived = req.query.include_archived === 'true'
 
         // Keyset (cursor) pagination:
@@ -1034,7 +1014,7 @@ portfoliosRouter.get('/portfolios', async (req: Request, res: Response) => {
 
 portfoliosRouter.post('/portfolio/:id/clone', ...protectedWriteLimiter, idempotencyMiddleware, async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
 
         const parsed = clonePortfolioSchema.safeParse(req.body ?? {})
@@ -1067,6 +1047,10 @@ portfoliosRouter.post('/portfolio/:id/clone', ...protectedWriteLimiter, idempote
         }
 
         const overrides = { ...parsed.data }
+        // A clone may only be handed to the caller, never to someone else's address.
+        if (authConfig.enabled && overrides.userAddress && overrides.userAddress !== req.user?.address) {
+            return fail(res, 403, 'FORBIDDEN', 'You can only clone a portfolio to your own address')
+        }
         const clonedResult: any = await (portfolioStorage as any).clonePortfolio(portfolioId, overrides.name)
         if (!clonedResult) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
         const newPortfolioId = typeof clonedResult === 'string' ? clonedResult : clonedResult.id
@@ -1094,7 +1078,7 @@ portfoliosRouter.post('/portfolio/:id/clone', ...protectedWriteLimiter, idempote
 
 portfoliosRouter.get('/portfolio/:id/history', validateQuery(portfolioHistoryQuerySchema), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
 
         const portfolio = await portfolioStorage.getPortfolio(portfolioId)
@@ -1123,14 +1107,14 @@ portfoliosRouter.get('/portfolio/:id/history', validateQuery(portfolioHistoryQue
             data: historyData
         })
     } catch (error) {
-        logger.error('[ERROR] Get portfolio history failed', { error: getErrorObject(error), portfolioId: req.params.id })
+        logger.error('[ERROR] Get portfolio history failed', { error: getErrorObject(error), portfolioId: routeParam(req, 'id') })
         return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
     }
 })
 
 portfoliosRouter.get('/portfolio/:id/rebalance-plan', async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
         const portfolio = await portfolioStorage.getPortfolio(portfolioId) as Portfolio | undefined
         if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
@@ -1183,9 +1167,9 @@ portfoliosRouter.post('/portfolios/rebalance-plans', validateRequest(batchRebala
     }
 })
 
-portfoliosRouter.post('/portfolio/:id/rebalance/dry-run', async (req: Request, res: Response) => {
+portfoliosRouter.post('/portfolio/:id/rebalance/dry-run', requirePortfolioOwner('You can only preview dry-run for your own portfolio'), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
 
         let portfolio: Portfolio | null = null
@@ -1198,15 +1182,6 @@ portfoliosRouter.post('/portfolio/:id/rebalance/dry-run', async (req: Request, r
             portfolio = (await portfolioStorage.getPortfolio(portfolioId)) ?? null
         }
         if (!portfolio) return fail(res, 404, 'NOT_FOUND', 'Portfolio not found')
-
-        if (req.headers.authorization) {
-            let nextCalled = false
-            requireJwt(req, res, () => { nextCalled = true })
-            if (!nextCalled) return
-            if (req.user && portfolio.userAddress && req.user.address !== portfolio.userAddress) {
-                return fail(res, 403, 'FORBIDDEN', 'You can only preview dry-run for your own portfolio')
-            }
-        }
 
         const rawOverrides = (req.body as any)?.options?.slippageOverrides ?? (req.body as any)?.tradeSlippageOverrides
         if (rawOverrides !== undefined) {
@@ -1226,7 +1201,7 @@ portfoliosRouter.post('/portfolio/:id/rebalance/dry-run', async (req: Request, r
 
 portfoliosRouter.get('/portfolio/:id/rebalance-status', async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
 
         let portfolio: Portfolio | null = null
@@ -1259,20 +1234,20 @@ portfoliosRouter.get('/portfolio/:id/rebalance-status', async (req: Request, res
 
 portfoliosRouter.get('/portfolio/:id/rebalance-estimate', async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string
+        const portfolioId = routeParam(req, 'id')
         if (!portfolioId) return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID required')
         const estimate = await stellarService.estimateRebalanceGas(portfolioId)
 
         return ok(res, estimate)
     } catch (error) {
-        logger.error('[ERROR] Rebalance estimate failed', { error: getErrorObject(error), portfolioId: req.params.id })
+        logger.error('[ERROR] Rebalance estimate failed', { error: getErrorObject(error), portfolioId: routeParam(req, 'id') })
         return fail(res, 500, 'INTERNAL_ERROR', getErrorMessage(error))
     }
 })
 
-portfoliosRouter.post('/portfolio/:id/rebalance', idempotencyMiddleware, validateRequest(rebalancePortfolioSchema), async (req: Request, res: Response) => {
+portfoliosRouter.post('/portfolio/:id/rebalance', requirePortfolioOwner('You can only rebalance your own portfolio'), idempotencyMiddleware, validateRequest(rebalancePortfolioSchema), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string;
+        const portfolioId = routeParam(req, 'id');
 
         console.log(`[INFO] Attempting manual rebalance for portfolio: ${portfolioId}`);
 
@@ -1289,10 +1264,6 @@ portfoliosRouter.post('/portfolio/:id/rebalance', idempotencyMiddleware, validat
             const portfolio = await stellarService.getPortfolio(portfolioId);
             if (!portfolio) {
                 return fail(res, 404, 'NOT_FOUND', 'Portfolio not found');
-            }
-            const authConfig = getAuthConfig()
-            if (authConfig.enabled && (!req.user || portfolio.userAddress !== req.user.address)) {
-                return fail(res, 403, 'FORBIDDEN', 'You can only rebalance your own portfolio');
             }
             const prices = await reflectorService.getCurrentPrices();
             const riskCheck = riskManagementService.shouldAllowRebalance(portfolio as unknown as Portfolio, prices);
@@ -1451,7 +1422,7 @@ portfoliosRouter.post('/portfolio/:id/rebalance', idempotencyMiddleware, validat
 
 portfoliosRouter.get('/portfolio/:id/rebalance-history', validateQuery(portfolioRebalanceHistoryQuerySchema), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string;
+        const portfolioId = routeParam(req, 'id');
         if (!portfolioId) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID is required');
         }
@@ -1507,7 +1478,7 @@ portfoliosRouter.get('/portfolio/:id/rebalance-history', validateQuery(portfolio
 
 portfoliosRouter.get('/portfolio/:id/rebalance-history/export', validateQuery(rebalanceHistoryExportQuerySchema), async (req: Request, res: Response) => {
     try {
-        const portfolioId = req.params.id as string;
+        const portfolioId = routeParam(req, 'id');
         if (!portfolioId) {
             return fail(res, 400, 'VALIDATION_ERROR', 'Portfolio ID is required');
         }

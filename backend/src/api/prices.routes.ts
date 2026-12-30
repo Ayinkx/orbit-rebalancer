@@ -17,6 +17,11 @@ export interface OhlcvCandle {
     close: number
 }
 
+interface PriceRow {
+    price: number
+    recorded_at: Date | string
+}
+
 interface CacheEntry {
     data: OhlcvCandle[]
     expiresAt: number

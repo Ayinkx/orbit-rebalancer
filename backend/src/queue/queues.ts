@@ -254,7 +254,7 @@ export function getDLQQueue(): Queue<DLQJobData> | null {
 export function getPortfolioExportQueue(): Queue<PortfolioExportJobData, PortfolioExportResult> | null {
     try {
         if (!portfolioExportQueue) {
-            portfolioExportQueue = new Queue<PortfolioExportJobData, PortfolioExportResult>(QUEUE_NAMES.PORTFOLIO_EXPORT, {
+            portfolioExportQueue = new Queue(QUEUE_NAMES.PORTFOLIO_EXPORT, {
                 connection: getConnectionOptions(),
                 defaultJobOptions: getDefaultJobOptions(),
             })
@@ -328,7 +328,7 @@ export function getUserAlertsQueue(): Queue<UserAlertsJobData> | null {
 export function getScheduledExportQueue(): Queue<ScheduledExportJobData, ScheduledExportJobResult> | null {
     try {
         if (!scheduledExportQueue) {
-            scheduledExportQueue = new Queue<ScheduledExportJobData, ScheduledExportJobResult>(
+            scheduledExportQueue = new Queue(
                 QUEUE_NAMES.SCHEDULED_EXPORT,
                 {
                     connection: getConnectionOptions(),
@@ -347,6 +347,7 @@ export function getQueueByName(name: string): Queue<any, any> | null {
   const queueMap: Record<string, () => any> = {
     [QUEUE_NAMES.PORTFOLIO_CHECK]: getPortfolioCheckQueue,
     [QUEUE_NAMES.REBALANCE]: getRebalanceQueue,
+    [QUEUE_NAMES.AUTO_REBALANCE_CHECK]: getAutoRebalanceCheckQueue,
     [QUEUE_NAMES.ANALYTICS_SNAPSHOT]: getAnalyticsSnapshotQueue,
     [QUEUE_NAMES.ANALYTICS_COMPACTION]: getAnalyticsCompactionQueue,
     [QUEUE_NAMES.IDEMPOTENCY_CLEANUP]: getIdempotencyCleanupQueue,

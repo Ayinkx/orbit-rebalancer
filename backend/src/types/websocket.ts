@@ -19,3 +19,12 @@ export const WSMessageSchema = z.object({
 
 export type WSMessage = z.infer<typeof WSMessageSchema>;
 
+/** Authentication details kept for the lifetime of a WebSocket connection. */
+export interface WSSessionMetadata {
+  userId: string;
+  authenticatedAt: string;
+  tokenExpiresAt: string;
+  /** Token expiry in seconds since the epoch, as in the JWT `exp` claim. */
+  tokenExpiryTimestamp: number;
+}
+

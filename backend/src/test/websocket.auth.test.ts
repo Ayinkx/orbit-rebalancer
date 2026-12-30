@@ -252,8 +252,8 @@ describe("WebSocket JWT authorization hardening (Issue #448)", () => {
         const greeting = await waitForCloseOrMessage(ws);
         expect(greeting.type).toBe("message");
 
-        // Advance past token expiry
-        vi.advanceTimersByTime(2 * 60 * 1000);
+        // Move the clock past token expiry
+        vi.setSystemTime(Date.now() + 2 * 60 * 1000);
 
         // Send message after expiry
         ws.send(
